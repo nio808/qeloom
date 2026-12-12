@@ -1,0 +1,24 @@
+name: Check QELoom
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, macos-15-intel, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Install from this checkout with managed QE
+        run: QELOOM_SOURCE="$PWD" QELOOM_ENGINE=managed sh install.sh
+      - name: Compare real SCF, standalone reference and MPI
+        run: |
+          app=$(readlink "$HOME/.local/bin/qeloom")
+          "$(dirname "$app")/python" scripts/smoke.py
+      - name: Test CLI, recovery and Textual
+        run: |
+          uv=$(find "$HOME/.local/share/qeloom-app" -name uv -type f | head -1)
+          "$uv" run --frozen --python 3.12 pytest -q

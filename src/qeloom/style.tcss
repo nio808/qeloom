@@ -1,0 +1,60 @@
+Screen {background:#0b151e;color:#d8e6eb;}
+#brand {height:3;background:#112431;padding:1 2;}
+#wordmark {width:16;color:#65edd1;text-style:bold;}
+.health {width:1fr;color:#a8c6d2;text-align:right;}
+#nav {height:3;background:#112431;padding:0 2 1 2;align:left middle;}
+Button {background:#203847;color:#c0d7e1;border:none;min-width:8;height:1;padding:0 2;margin-right:1;}
+Button:hover {background:#365970;color:#ffffff;}
+Button.-primary {background:#65edd1;color:#0b2528;text-style:bold;}
+Button:focus {background:#ffc576;color:#13232d;text-style:bold;}
+#nav Button {width:1fr;background:#112431;color:#9eb7c2;}
+#nav Button.selected {background:#214749;color:#7affdc;text-style:bold;}
+#nav Button:focus, #nav Button:hover {background:#30525e;color:#ffffff;}
+#pages {height:1fr;}
+.page {padding:0 3 1 3;height:1fr;scrollbar-size:1 1;}
+.title {text-style:bold;color:#eef9ff;height:auto;margin:1 0;width:1fr;}
+.row .title {margin:0;}
+.row {height:3;align-vertical:middle;}
+.form {height:4;}
+.field {height:4;width:1fr;padding-right:1;}
+Label {color:#b4cbd6;height:1;margin-bottom:1;}
+.hint {color:#91adbb;height:auto;margin:0 0 1 0;}
+.sub {height:auto;text-style:bold;color:#72e0cc;margin:1 0;}
+.details {background:#102331;padding:1 2;height:auto;}
+Input, Select {width:1fr;margin-right:1;background:#18303f;border:none;padding:0 1;height:1;}
+Input:focus {background:#24475a;border:none;}
+Select {width:24;padding:0;}
+SelectCurrent {border:none;background:#18303f;}
+DataTable {height:1fr;min-height:6;background:#0f202d;color:#d4e3e8;scrollbar-size:1 1;}
+DataTable > .datatable--header {background:#1a3443;color:#97c3d8;text-style:bold;}
+DataTable > .datatable--even-row {background:#132735;}
+DataTable > .datatable--cursor {background:#275063;color:#f2ffff;}
+DataTable:focus > .datatable--cursor {background:#84e6d5;color:#08262b;text-style:bold;}
+#jobs {height:5;min-height:4;}
+#steps {height:5;min-height:4;}
+#log {background:#081119;color:#abc6d3;min-height:5;height:1fr;padding:0 1;scrollbar-size:1 1;}
+#phase, #metrics, #run-path {margin:0 0 0 0;}
+#metrics {color:#f5c781;}
+#status {height:auto;max-height:3;background:#102431;color:#ffd291;padding:0 2;}
+Footer {background:#112431;}
+Confirm {align:center middle;background:#060e17 78%;}
+#card {width:88%;max-width:108;height:85%;background:#102331;border:round #5fb4aa;padding:0 2;}
+#body {height:1fr;scrollbar-size:1 1;}
+#card .row {align:right middle;}
+Screen.tight .page {padding:0 1;}
+Screen.tight #brand {height:1;padding:0 1;}
+Screen.tight #nav {height:2;padding:0;}
+Screen.tight Button {min-width:5;padding:0 1;}
+Screen.tight #nav Button {margin:0;}
+Screen.tight .title, Screen.tight .sub {margin:0;}
+Screen.tight #jobs, Screen.tight #steps {height:4;}
+Screen.tight .field, Screen.tight .form {height:3;}
+Screen.tight Label {margin-bottom:0;}
+Screen.tight .row {height:2;}
+Screen.tight .hint {margin:0;}
+Screen.tight #prepare .sub {margin:1 0;}
+Screen.tight #runs .row {height:1;}
+Screen.tight #log {min-height:3;}
+Screen.tight #workspace .title, Screen.tight #visuals .title {margin:1 0;}
+Screen.tight #inputs, Screen.tight #charts {margin:1 0;}
+#card .row {height:3;}

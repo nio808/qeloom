@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QELoom · SCF analysis</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f6;color:#102c35;font:16px/1.5 system-ui,sans-serif}
+header{background:#0b2833;color:#e6fcff}main,header div{max-width:1030px;margin:auto;padding:22px 4%}
+header div,.line{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+strong{letter-spacing:.04em}small,#name,th,label{font:600 13px ui-monospace,monospace;letter-spacing:.06em}
+#name{color:#73edd7}h1{font-size:clamp(26px,4vw,42px);margin:0;letter-spacing:-.045em}p{max-width:74ch;color:#506870}
+section,details{background:white;padding:clamp(14px,3vw,30px);border:1px solid #d6e3e4;border-radius:14px;margin:22px 0}
+button{border:1px solid #cfdfe0;border-radius:7px;padding:9px 14px;background:white;color:inherit;cursor:pointer;font:inherit}
+button.on{background:#0a615e;color:white}nav{display:flex;gap:6px;flex-wrap:wrap}output{font-size:clamp(18px,3vw,29px);font-weight:650;letter-spacing:-.035em}
+svg{display:block;width:100%;height:340px;touch-action:pan-y;outline-offset:5px;margin-top:18px}
+input{accent-color:#08786f;width:100%}table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+td,th{padding:10px;border-bottom:1px solid #e3ebeb}tr.focus{background:#dcf8f1}tr[data-index]{cursor:pointer}
+pre{overflow:auto;font-size:13px}summary{cursor:pointer;font-weight:600}#help{font-size:13px;color:#506870}
+</style>
+<header><div><strong>QELoom &nbsp; / &nbsp; SCF</strong><span id="name"></span></div></header>
+<main><div class="line"><h1 id="title"></h1><nav></nav></div><p id="summary"></p>
+<section><div class="line"><label id="point" for="slider"></label><output id="value" aria-live="polite"></output></div>
+<svg tabindex="0" role="img" aria-label="Interactive plot. Use arrow keys to move between samples."></svg>
+<input id="slider" type="range" min="0" value="0" aria-label="Selected point">
+<div id="help">Hover, drag or use the arrow keys to inspect a point. Horizontal spacing follows sample order.</div></section>
+<section style="overflow:auto"><table><thead><tr><th id="column"></th><th id="unit"></th></tr></thead><tbody></tbody></table></section>
+<details><summary>Sources and calculation record</summary><pre></pre></details></main>
+<script>
+"use strict";
+const data=__RECORD__;
+const q=s=>document.querySelector(s), svg=q('svg'), slider=q('#slider');
+q('#name').textContent=data.name+'  /  '+data.id;
+q('#summary').textContent=data.summary;q('pre').textContent=JSON.stringify(data.provenance,null,2);
+let chart,index,positions,marker,guide;
+function el(name,attrs,text=''){
+ const e=document.createElementNS('http://www.w3.org/2000/svg',name);
+ for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);
+ e.textContent=text; svg.append(e);return e;
+}
+function select(i){
+ index=Math.min(chart.points.length-1,Math.max(0,i)); slider.value=index;
+ const [key,val]=chart.points[index], [x,y]=positions[index];
+ q('#point').textContent=data.axis+'  /  '+key;
+ q('#value').textContent=val+' '+chart.unit;
+ marker.setAttribute('cx',x);marker.setAttribute('cy',y);guide.setAttribute('x1',x);guide.setAttribute('x2',x);
+ const previous=q('tr.focus'); if(previous)previous.classList.remove('focus');
+ q('tbody').children[index].classList.add('focus')
+}
+function draw(){
+ svg.replaceChildren();const w=svg.clientWidth, x0=w<460?82:115, end=w-18, h=295;
+ const yValues=chart.points.map(p=>chart.log?Math.log10(p[1]):p[1]);
+ let lo=Math.min(...yValues),hi=Math.max(...yValues);
+ const pad=(hi-lo)*0.12||Math.max(Math.abs(hi)*.001,.001);lo-=pad; hi+=pad;
+ const count=yValues.length, x=i=>count===1?(x0+end)/2:x0+(end-x0)*i/(count-1);
+ for(let i=0;i<=5;i++){
+  let y=h-i*(h-18)/5,v=lo+(hi-lo)*i/5;
+  el('line',{x1:x0,y1:y,x2:end,y2:y,stroke:'#d8e4e4'});
+  el('text',{x:x0-8,y:y+4,'text-anchor':'end',fill:'#48616a','font-size':11},chart.log?(10**v).toExponential(1):v.toPrecision(w<460?6:9));
+ }
+ positions=yValues.map((v,i)=>[x(i),h-(v-lo)*(h-18)/(hi-lo)]);
+ el('polyline',{points:positions.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#07857a','stroke-width':2.5});
+ positions.forEach(([px,py],i)=>{
+  el('circle',{cx:px,cy:py,r:count>50?2:4,fill:'#08776c'});
+  if(i%Math.max(1,Math.ceil(count*74/(end-x0)))===0)
+   el('text',{x:px,y:322,'font-size':11,'text-anchor':i===count-1?'end':'middle',fill:'#48616a'},chart.points[i][0]);
+ });
+ guide=el('line',{y1:12,y2:h,stroke:'#0f756d','stroke-dasharray':'4 4'});
+ marker=el('circle',{r:7,stroke:'#073e3a','stroke-width':2.5,fill:'#81f4c9'});select(index);
+}
+function show(c){
+ chart=c; index=0;slider.max=c.points.length-1;
+ q('#title').textContent=c.title;q('#column').textContent=data.axis;q('#unit').textContent=c.title+' ('+c.unit+')';
+ document.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.textContent===c.title));
+ q('tbody').replaceChildren();
+ c.points.forEach(([key,v],i)=>{
+  let r=q('tbody').insertRow();r.dataset.index=i;r.insertCell().textContent=key;r.insertCell().textContent=v;r.onclick=()=>select(i)
+ });
+ q('#help').textContent=(c.log?'Logarithmic Y axis. ':'')+'Hover, drag or use the arrow keys to inspect each sample, spaced in run order.';
+ draw();
+}
+data.charts.forEach(c=>{const b=document.createElement('button');b.textContent=c.title;b.onclick=()=>show(c);q('nav').append(b)});
+slider.oninput=()=>select(+slider.value);
+svg.onpointermove=svg.onpointerdown=e=>{
+ const x=e.clientX-svg.getBoundingClientRect().left;
+ select(positions.reduce((j,p,i)=>Math.abs(p[0]-x)<Math.abs(positions[j][0]-x)?i:j,0))
+};
+svg.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();select(index+(e.key==='ArrowRight'?1:-1))}};
+show(data.charts[0]);window.onresize=draw;
+</script></html>
