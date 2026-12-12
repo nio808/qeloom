@@ -85,6 +85,9 @@ def resources(machine, ranks, threads, memory):
     managed = Path(machine["pw"]).is_relative_to(home() / "engines")
     local_mac = managed and platform.system() == "Darwin" and ranks > 1
     host = ["-host", "localhost"] if local_mac else []
+    if local_mac and platform.machine() == "x86_64":
+        # Open MPI treats an explicit hostname without a slot count as one slot.
+        host = ["--host", f"localhost:{ranks}", "--bind-to", "none"]
     cmd = [machine["mpi"], *host, "-n", str(ranks)] if ranks > 1 else []
     cmd += [machine["pw"], "-in", "pw.in"]
     env = {
@@ -95,6 +98,8 @@ def resources(machine, ranks, threads, memory):
         ),
         **(transport_env() if managed else {}),
         "OMP_NUM_THREADS": str(threads),
+        "OMP_THREAD_LIMIT": str(threads),
+        "OMP_WAIT_POLICY": "PASSIVE",
         "OPENBLAS_NUM_THREADS": "1",
         "MKL_NUM_THREADS": "1",
         "VECLIB_MAXIMUM_THREADS": "1",

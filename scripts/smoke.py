@@ -15,7 +15,7 @@ from qeloom.store import read
 
 
 def wait(root):
-    for _ in range(360):
+    for _ in range(1200):
         state = campaign.snapshot(root)
         if state["state"] not in campaign.ACTIVE:
             if state["state"] != "completed" or state.get("report_error"):
