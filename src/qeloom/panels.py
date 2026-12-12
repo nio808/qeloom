@@ -44,11 +44,11 @@ def field(key, caption, value="", placeholder=""):
 
 def layout():
     with Horizontal(id="brand"):
-        yield Static(" Q E / LOOM", id="wordmark")
+        yield Static("◈  QELOOM", id="wordmark")
         yield note("", "health", "health")
     with Horizontal(id="nav"):
         for i, (page, name) in enumerate(PAGES.items(), 1):
-            yield button(f"{i}  {name}", "nav-" + page)
+            yield button(f"F{i}  {name}", "nav-" + page)
     with ContentSwitcher(initial="workspace", id="pages"):
         with VerticalScroll(id="workspace", classes="page"):
             yield note("Project folder", style="title")
@@ -57,7 +57,9 @@ def layout():
                 yield button("Scan", "scan")
                 yield button("New project", "new", True)
             yield note("", "workspace-info")
-            yield table("inputs")
+            with Horizontal(id="browser"):
+                yield table("inputs")
+                yield Static(id="peek", markup=False)
             with Horizontal(classes="row"):
                 yield button("Prepare run", "choose", True)
                 yield button("Refresh", "rescan")
@@ -65,7 +67,7 @@ def layout():
             yield note("", "latest")
         with VerticalScroll(id="prepare", classes="page"):
             yield note("", "source", "title")
-            yield note("Science", style="sub")
+            yield note("01    Scientific settings", style="sub")
             with Horizontal(classes="row"):
                 yield Select(
                     [
@@ -87,7 +89,7 @@ def layout():
                     "tolerance", "Stop target · meV/atom", "", "Blank runs every point"
                 )
                 yield from field("pseudos", "UPF directory", "", "From input")
-            yield note("Compute", style="sub")
+            yield note("02    Compute budget", style="sub")
             with Horizontal(classes="form"):
                 yield from field("ranks", "MPI ranks", "1")
                 yield from field("threads", "Threads per rank", "1")
@@ -95,6 +97,8 @@ def layout():
             yield note("", "capacity")
             with Horizontal(classes="row"):
                 yield button("Review changes", "review", True)
+                yield button("Presets", "presets")
+                yield button("Save flow", "save-flow")
                 yield button("Back", "back")
         with VerticalScroll(id="runs", classes="page"):
             with Horizontal(classes="row"):
@@ -169,3 +173,80 @@ class Confirm(ModalScreen[bool]):
 
     def action_accept(self):
         self.dismiss(True)
+
+
+class Library(ModalScreen):
+    BINDINGS = [("escape", "back", "Back")]
+
+    def __init__(self, recipes):
+        super().__init__()
+        self.recipes = recipes
+
+    def compose(self):
+        with Vertical(id="card"):
+            yield note("Choose a starting point", style="title")
+            yield note(
+                "Edit every setting before launch. These are exploration ranges, not accuracy guarantees."
+            )
+            yield table("recipes")
+            yield note("", "intent", "sub")
+            with Horizontal(classes="row"):
+                yield button("Back", "no")
+                yield button("Use settings", "yes", True)
+
+    def on_mount(self):
+        box = self.query_one(DataTable)
+        box.add_columns("Flow", "Points", "MPI × threads")
+        for item in self.recipes:
+            box.add_row(
+                Text(item.name),
+                Text(item.points or "Original input"),
+                f"{item.ranks} × {item.threads}",
+            )
+        box.focus()
+
+    def on_data_table_row_highlighted(self, event):
+        event.stop()
+        item = self.recipes[event.cursor_row]
+        self.query_one("#intent").update(
+            item.description or "Project flow. Review values against the current file."
+        )
+
+    def on_data_table_row_selected(self, event):
+        event.stop()
+        self.dismiss(self.recipes[event.cursor_row])
+
+    def on_button_pressed(self, event):
+        event.stop()
+        self.dismiss(
+            self.recipes[self.query_one(DataTable).cursor_row] if event.button.id == "yes" else None
+        )
+
+    def action_back(self):
+        self.dismiss(None)
+
+
+class SaveFlow(ModalScreen):
+    BINDINGS = [("escape", "back", "Back")]
+
+    def compose(self):
+        with Vertical(id="card"):
+            yield note("Save a project flow", style="title")
+            yield note(
+                "Keep the sweep, stop target and compute budget in flows/. The next input supplies the structure and UPFs."
+            )
+            yield Input(placeholder="Example  ·  Slab refinement", id="recipe-name")
+            with Horizontal(classes="row"):
+                yield button("Back", "no")
+                yield button("Save flow", "yes", True)
+
+    def on_input_submitted(self, event):
+        event.stop()
+        self.dismiss(event.value.strip())
+
+    def on_button_pressed(self, event):
+        event.stop()
+        self.dismiss(self.query_one(Input).value.strip() if event.button.id == "yes" else None)
+
+    def action_back(self):
+        self.dismiss(None)

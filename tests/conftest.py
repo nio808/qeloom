@@ -15,6 +15,8 @@ if name=="check.in":
         sys.exit(1)
     print("JOB DONE.")
     sys.exit()
+if mode=="delay":
+    time.sleep(1)
 if mode=="slow":
     for _ in range(200):
         if Path("silicon.EXIT").exists():

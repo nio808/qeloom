@@ -82,10 +82,13 @@ def resources(machine, ranks, threads, memory):
         raise ValueError("RAM budget exceeds available GiB or is invalid.")
     if not machine["writable"] or machine["free_gib"] < 0.1:
         raise ValueError("Need writable run storage and at least 0.1 GiB free.")
-    cmd = [machine["mpi"], "-n", str(ranks)] if ranks > 1 else []
-    cmd += [machine["pw"], "-in", "pw.in"]
     managed = Path(machine["pw"]).is_relative_to(home() / "engines")
+    local_mac = managed and platform.system() == "Darwin" and ranks > 1
+    host = ["-host", "localhost"] if local_mac else []
+    cmd = [machine["mpi"], *host, "-n", str(ranks)] if ranks > 1 else []
+    cmd += [machine["pw"], "-in", "pw.in"]
     env = {
+        **({"MPICH_INTERFACE_HOSTNAME": "localhost", "HYDRA_IFACE": "lo0"} if local_mac else {}),
         **(transport_env() if managed else {}),
         "OMP_NUM_THREADS": str(threads),
         "OPENBLAS_NUM_THREADS": "1",

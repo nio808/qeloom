@@ -11,12 +11,13 @@ from pathlib import Path
 
 from rich.text import Text
 from textual import work
-from textual.app import App
+from textual.app import App, SystemCommand
 from textual.widgets import Button, DataTable, Input, Select
 
-from . import campaign, project, reports, setup
+from . import campaign, flows, project, reports, setup
+from .inputs import read_input
 from .machine import probe
-from .panels import PAGES, Confirm, layout
+from .panels import PAGES, Confirm, Library, SaveFlow, layout
 from .science import trace
 from .store import clean, history, read, tail
 
@@ -89,6 +90,20 @@ class Workbench(App):
         self.last_rows = None
         self.page = "workspace"
 
+    def get_system_commands(self, screen):
+        yield from super().get_system_commands(screen)
+        for key, title in PAGES.items():
+            yield SystemCommand(title, "Open " + title, lambda k=key: self.action_page(k))
+        if self.page == "prepare":
+            yield SystemCommand(
+                "Browse presets",
+                "Start a study or reuse a project flow",
+                lambda: self.dispatch("presets"),
+            )
+            yield SystemCommand(
+                "Review changes", "Inspect the command and input diff", self.review_run
+            )
+
     def compose(self):
         yield from layout()
 
@@ -107,6 +122,7 @@ class Workbench(App):
     def on_resize(self, event):
         if self.screen_stack:
             self.screen_stack[0].set_class(event.size.width < 90 or event.size.height < 36, "tight")
+            self.screen_stack[0].set_class(event.size.width < 74, "narrow")
 
     def on_mount(self):
         self.theme = "textual-dark"
@@ -137,7 +153,7 @@ class Workbench(App):
         )
         self.show(
             "capacity",
-            f"{m['cpus']} logical CPUs available. Ranks × threads must fit. RAM is checked, never enforced.",
+            f"Ranks × threads ≤ {m['cpus']} logical CPUs. RAM is an admission check only.",
         )
         self.show(
             "installation",
@@ -166,6 +182,7 @@ class Workbench(App):
             self.scan()
         elif name == "prepare":
             self.show("source", "Prepare   /   " + self.source.name)
+            self.status("Try Presets for guided studies. Save flow keeps settings in this project.")
             self.widget("mode").focus()
             self.mode_help()
         elif name == "runs":
@@ -216,7 +233,7 @@ class Workbench(App):
             for f in files:
                 table.add_row(Text(f.name), Text(str(f.parent.relative_to(self.folder))))
             message = (
-                f"{len(files)} input(s) found. Select one and press Enter. Edit in your IDE, then refresh."
+                f"{len(files)} {'input' if len(files) == 1 else 'inputs'} found. Press Enter to prepare. Refresh after editing in your IDE."
                 if files
                 else "No QE inputs found. New project creates an editable silicon example here."
             )
@@ -224,6 +241,13 @@ class Workbench(App):
                 message += "  Open System to install QE."
             self.show("workspace-info", message)
             self.widget("choose").disabled = not files
+            if not files:
+                self.widget("peek").update(
+                    Text(
+                        "SILICON STARTER\n\npseudos/\n01-scf/inputs/\n01-scf/runs/\nvisuals/",
+                        style="#8acfbf",
+                    )
+                )
             if self.page == "workspace":
                 (table if files else self.widget("new")).focus()
             jobs = history()
@@ -259,8 +283,8 @@ class Workbench(App):
             "rule",
             {
                 "single": "Keep the science in your file. Only execution paths change.",
-                "mesh": "Grid shifts stay fixed. A target requires two consecutive changes within tolerance.",
-                "cutoff": "Only ecutwfc changes. Check ecutrho in the source. Targets require two successive changes.",
+                "mesh": "Shifts stay fixed. Stop after two successive changes within target.",
+                "cutoff": "Review ecutrho. Stop after two successive changes within target.",
             }[mode],
         )
 
@@ -269,20 +293,47 @@ class Workbench(App):
             self.widget("points").value = ""
             self.mode_help()
 
+    def recipe(self, name):
+        return flows.Flow(
+            name,
+            self.widget("mode").value,
+            **{
+                key: self.value(key)
+                for key in ("points", "tolerance", "ranks", "threads", "memory")
+            },
+        )
+
+    def apply_flow(self, item):
+        if not item:
+            return
+        mode = self.widget("mode")
+        with mode.prevent(Select.Changed):
+            mode.value = item.mode
+        self.mode_help()
+        for k, v in item.values().items():
+            self.widget(k).value = v
+        self.widget("ranks" if item.mode == "single" else "points").focus()
+        self.status(
+            item.name
+            + "   /   "
+            + (item.description or "Loaded project settings. Review before submission.")
+        )
+
+    def save_flow(self, name):
+        if name:
+            flow = self.recipe(name)
+            source = self.source
+            self.task(
+                "Saving…",
+                lambda: flows.write(source, flow),
+                lambda path: self.status(f"Saved {path}"),
+            )
+
     def review_run(self):
-        mode = self.widget("mode").value
-        values = self.value("points")
-        if mode != "single" and not values:
-            raise ValueError("Enter comma-separated sweep values.")
         params = dict(
             path=self.source,
-            meshes=values if mode == "mesh" else "",
-            cutoffs=values if mode == "cutoff" else "",
-            ranks=int(self.value("ranks")),
-            threads=int(self.value("threads")),
-            memory=float(self.value("memory") or 0),
-            tolerance=float(self.value("tolerance") or 0) if mode != "single" else 0,
             pseudo_dir=self.value("pseudos") or None,
+            **self.recipe("current").options(),
         )
 
         def done(plan):
@@ -329,7 +380,34 @@ class Workbench(App):
         self.last_rows = None
         self.tick()
 
+    @work(thread=True, exclusive=True, group="preview", exit_on_error=False)
+    def preview_input(self, path):
+        try:
+            inp = read_input(path)
+            grid = " × ".join(map(str, inp.grid[:3])) or "Gamma"
+            preview = Text("SCF    /    " + inp.prefix + "\n", style="bold #7ce5d1")
+            for label, value in [
+                ("Atoms", inp.nat),
+                ("Mesh", grid),
+                ("Cutoff", f"{inp.cutoff:g} Ry"),
+                ("SCF target", inp.fields.get("conv_thr", "QE default")),
+                ("UPFs", ", ".join(inp.pseudos)),
+            ]:
+                preview.append(f"\n{label:<13}", style="#91adbb")
+                preview.append(clean(str(value)), style="#eef9ff")
+        except (OSError, ValueError) as exc:
+            preview = Text("CHECK INPUT\n\n" + clean(str(exc)), style="#ffca83")
+
+        def show_preview():
+            i = self.widget("inputs").cursor_row
+            if 0 <= i < len(self.files) and self.files[i] == path:
+                self.widget("peek").update(preview)
+
+        self.call_from_thread(show_preview)
+
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted):
+        if event.data_table.id == "inputs" and event.cursor_row < len(self.files):
+            self.preview_input(self.files[event.cursor_row])
         if event.data_table.id == "jobs" and event.cursor_row < len(self.jobs):
             self.root = self.jobs[event.cursor_row]
             self.last_rows = None
@@ -481,6 +559,15 @@ class Workbench(App):
             self.choose()
         elif key == "back":
             self.action_page("workspace")
+        elif key == "presets":
+            source, pseudo = self.source, self.value("pseudos") or None
+            self.task(
+                "Reading the current mesh and cutoffs…",
+                lambda: flows.library(source, pseudo),
+                lambda entries: self.push_screen(Library(entries), self.apply_flow),
+            )
+        elif key == "save-flow":
+            self.push_screen(SaveFlow(), self.save_flow)
         elif key == "review":
             self.review_run()
         elif key == "reload":

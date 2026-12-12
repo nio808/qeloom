@@ -37,7 +37,16 @@ DataTable:focus > .datatable--cursor {background:#84e6d5;color:#08262b;text-styl
 #metrics {color:#f5c781;}
 #status {height:auto;max-height:3;background:#102431;color:#ffd291;padding:0 2;}
 Footer {background:#112431;}
-Confirm {align:center middle;background:#060e17 78%;}
+Confirm, Library, SaveFlow {align:center middle;background:#060e17 78%;}
+#browser {height:1fr;min-height:8;}
+#inputs {width:3fr;}
+#peek {width:2fr;height:1fr;padding:1 2;background:#122835;margin-left:2;border-left:wide #265656;}
+SaveFlow #card {height:auto;max-width:68;}
+SaveFlow Input {height:3;padding:1;}
+#recipes {height:1fr;min-height:4;}
+#intent {min-height:2;}
+Screen.tight #peek {padding:0 1;margin-left:1;}
+Screen.narrow #peek {display:none;}
 #card {width:88%;max-width:108;height:85%;background:#102331;border:round #5fb4aa;padding:0 2;}
 #body {height:1fr;scrollbar-size:1 1;}
 #card .row {align:right middle;}
@@ -52,9 +61,9 @@ Screen.tight .field, Screen.tight .form {height:3;}
 Screen.tight Label {margin-bottom:0;}
 Screen.tight .row {height:2;}
 Screen.tight .hint {margin:0;}
-Screen.tight #prepare .sub {margin:1 0;}
+Screen.tight #prepare .sub {margin:1 0 0 0;}
 Screen.tight #runs .row {height:1;}
 Screen.tight #log {min-height:3;}
 Screen.tight #workspace .title, Screen.tight #visuals .title {margin:1 0;}
-Screen.tight #inputs, Screen.tight #charts {margin:1 0;}
+Screen.tight #browser, Screen.tight #charts {margin:1 0;}
 #card .row {height:3;}

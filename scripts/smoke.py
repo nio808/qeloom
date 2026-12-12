@@ -26,6 +26,10 @@ def wait(root):
                 raise AssertionError(state)
             return state
         time.sleep(0.5)
+    for name in ["state.json", "worker.log", "001/check.out", "001/pw.out", "001/metrics.json"]:
+        if (root / name).exists():
+            print(name, (root / name).read_text(errors="replace")[-2000:], flush=True)
+    campaign.stop(root, True)
     raise TimeoutError(root)
 
 
@@ -53,7 +57,9 @@ def run(tmp):
             subprocess.run(
                 [m["pw"], "-in", "ref.in"],
                 cwd=d,
-                env=dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", **transport_env()),
+                env=dict(
+                    os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", **transport_env()
+                ),
                 check=True,
                 stdout=f,
                 stderr=subprocess.STDOUT,
