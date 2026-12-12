@@ -31,8 +31,8 @@ dest=$(mktemp -d "$base/$release.XXXXXXXX")
 if [ -n "${QELOOM_SOURCE:-}" ]; then
   cp -R "$QELOOM_SOURCE/src" "$QELOOM_SOURCE/pyproject.toml" "$QELOOM_SOURCE/uv.lock" "$dest/"
 else
-  get "https://codeload.github.com/nio808/qeloom/tar.gz/3ed36eb1af8c01878fa2c9318ca6680e60eb28e4" "$dest/app.tar.gz"
-  verify "$dest/app.tar.gz" 2c6f42535d039da8a55ab5a2d6404ef68142321ddf1b921834aaa1307c5c3421
+  get "https://codeload.github.com/nio808/qeloom/tar.gz/322c3d90d4da4b5bbda64aecb3abc7d95576b05e" "$dest/app.tar.gz"
+  verify "$dest/app.tar.gz" bb0ee29b7d3561fc62d56ea499e76dad77d651885c812a844c890f469a5211c9
   tar -xzf "$dest/app.tar.gz" --strip-components=1 -C "$dest"
 fi
 get "https://github.com/astral-sh/uv/releases/download/0.11.21/uv-$triple.tar.gz" "$dest/uv.tar.gz"
