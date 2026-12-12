@@ -7,7 +7,17 @@ from .setup import PACKAGE, PSEUDO, URL, demo
 from .store import now, sha
 
 MARKER = "qeloom-project.json"
-IGNORE = {"node_modules", "runs", "scratch", "pseudos", "build", "dist", "__pycache__"}
+IGNORE = {
+    "node_modules",
+    "runs",
+    "scratch",
+    "pseudos",
+    "build",
+    "dist",
+    "__pycache__",
+    "fleet",
+    "stages",
+}
 
 
 def project(path):
@@ -69,7 +79,9 @@ def create(folder, fetch=True):
     for stage, mode in [("02-relax", "relax"), ("03-bands", "bands"), ("04-dos", "nscf")]:
         contents[f"{stage}/inputs/{mode}.in.example"] = (
             "! PLACEHOLDER ONLY. Requires scientific setup and a compatible parent where applicable.\n"
-            "! QELoom v0.1 runs SCF only.\n&CONTROL\n  calculation = '" + mode + "',\n/\n"
+            "! Use F6 Workflows with the source SCF. Generated inputs are retained by stage.\n&CONTROL\n  calculation = '"
+            + mode
+            + "',\n/\n"
         ).encode()
     if sample:
         contents["pseudos/" + PSEUDO] = sample.read_bytes()

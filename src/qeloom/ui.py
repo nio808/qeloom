@@ -15,7 +15,7 @@ from textual.app import App, SystemCommand
 from textual.theme import Theme
 from textual.widgets import Button, DataTable, Input, Select
 
-from . import campaign, flows, project, reports, setup
+from . import campaign, flows, project, reports, setup, toolbox
 from .inputs import read_input
 from .machine import probe
 from .panels import PAGES, Confirm, Library, SaveFlow, layout
@@ -47,8 +47,18 @@ def review(plan):
         text.append(f"Stop after two successive energy changes ≤ {plan['tolerance']} meV/atom.\n")
     for name, p in plan["pseudos"].items():
         text.append(f"{name}   SHA-256 {p['sha256'][:16]}…\n")
-    text.append("Each point starts with a separate nstep=0 setup check. Stop on first failure.\n")
+    text.append("New points start with nstep=0. Stop on first failure.\n")
+    if plan.get("workflow"):
+        cfg = plan["workflow"]
+        text.append(
+            f"SCF → {cfg['steps'].replace(',', ' → ')}\nFixed-cell relaxation adds a final SCF. Bulk SeeK-path spacing {cfg['spacing']} Å⁻¹. DOS grid {cfg['grid']}³ with tetrahedra. Add {cfg['empty']} bands for electronic properties.\n"
+        )
+    if any(plan.get("limits", {}).values()):
+        text.append(f"Soft stop limits (0 unlimited)   {plan['limits']}\n")
     for p in plan["points"]:
+        for key in ("reuse", "checkpoint"):
+            if key in p:
+                text.append(f"{key.upper()}   {p[key]['from']}\n")
         text.append(
             f"\n{p['dir']}  /  {p['label']}   ·   {p['cutoff']} Ry   ·   {p['grid'] or 'gamma'}\n",
             style="bold #ffffff",
@@ -95,6 +105,7 @@ class Workbench(App):
 
     def get_system_commands(self, screen):
         yield from super().get_system_commands(screen)
+        yield from toolbox.palette(self)
         for key, title in PAGES.items():
             yield SystemCommand(title, "Open " + title, lambda k=key: self.action_page(k))
         if self.page == "prepare":
@@ -153,6 +164,7 @@ class Workbench(App):
             "jobs": ["Campaign", "Source", "Status", "Started · UTC"],
             "steps": ["Point", "Execution", "Science", "Energy / Ry", "Δ meV/atom"],
             "charts": ["Available plot", "Source"],
+            "pool-grid": ["Task", "Machine", "Point", "Status", "Energy / Ry", "Run"],
         }.items():
             self.widget(key).add_columns(*headers)
         self.widget("folder").value = str(self.folder)
@@ -214,6 +226,10 @@ class Workbench(App):
         elif name == "system":
             self.check()
             self.widget("install").focus()
+        elif name in ("lab", "fleet"):
+            toolbox.populate(self, name)
+            self.widget(name + "-choice").focus()
+            self.status("↑ ↓  Choose a tool    ·    Tab  Move through fields    ·    Enter  Review")
 
     def action_refresh_page(self):
         self.action_page(self.page)
@@ -343,6 +359,9 @@ class Workbench(App):
         )
 
     def on_select_changed(self, event: Select.Changed):
+        if self.screen_stack and event.select.id in ("lab-choice", "fleet-choice"):
+            toolbox.populate(self, event.select.id.split("-")[0])
+            return
         if event.select.id == "mode":
             self.widget("points").value = ""
             self.mode_help()
@@ -489,6 +508,10 @@ class Workbench(App):
         # A queued highlight can arrive after Textual has removed the last screen.
         if not self.screen_stack:
             return
+        if event.data_table.id == "pool-grid":
+            if self.page == "fleet" and self.widget("fleet-choice").value == "queue":
+                toolbox.detail(self)
+            return
         if event.data_table.id == "charts" and event.cursor_row < len(self.options):
             self.preview_chart(self.options[event.cursor_row])
         if event.data_table.id == "inputs" and event.cursor_row < len(self.files):
@@ -513,6 +536,9 @@ class Workbench(App):
             self.action_page("prepare")
 
     def tick(self):
+        if self.screen_stack and self.page == "fleet":
+            toolbox.refresh(self)
+            return
         if not self.screen_stack or self.page != "runs" or self.root is None:
             return
         try:
@@ -616,6 +642,8 @@ class Workbench(App):
         self.task("Building interactive graph…", lambda: reports.visualize(option), done)
 
     def on_input_submitted(self, event: Input.Submitted):
+        if self.page in ("lab", "fleet"):
+            return self.dispatch(self.page + "-go")
         self.dispatch({"folder": "scan", "where": "find"}.get(event.input.id, "review"))
 
     def on_button_pressed(self, event: Button.Pressed):
@@ -630,13 +658,17 @@ class Workbench(App):
     def handle(self, key):
         if key.startswith("nav-"):
             return self.action_page(key[4:])
+        if key == "quick-import-project":
+            return toolbox.select(self, "import")
+        if toolbox.handle(self, key):
+            return
         if key in ("scan", "rescan"):
             self.scan()
         elif key == "new":
             dest = Path(self.value("folder")).expanduser().resolve()
             self.confirm(
                 "Create a silicon project",
-                f"{dest}\n\nCreate pseudos, 01-scf, 02-relax, 03-bands, 04-dos and visuals. Only SCF runs in this release.\n\nDownload and verify the Si.pz-vbc.UPF example. Existing files stay untouched.",
+                f"{dest}\n\nCreate pseudos, 01-scf, 02-relax, 03-bands, 04-dos and visuals. Select F6 for property workflows.\n\nDownload and verify the Si.pz-vbc.UPF example. Existing files stay untouched.",
                 "Create project",
                 lambda: self.task(
                     "Preparing template and verified UPF…",
@@ -684,7 +716,8 @@ class Workbench(App):
         elif self.root:
             root = self.root
             if key == "view":
-                open_file(root / "report.html")
+                props = root / "001/stages/properties.html"
+                open_file(props if props.is_file() else root / "report.html")
             elif key == "plots":
                 self.widget("where").value = str(root)
                 self.action_page("visuals")

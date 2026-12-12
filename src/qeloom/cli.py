@@ -14,10 +14,14 @@ from .store import clean, find, history, read, tail
 
 def parser():
     p = argparse.ArgumentParser(
-        prog="qeloom", description="Open the SCF workbench in the current directory."
+        prog="qeloom", description="Open the Quantum ESPRESSO workbench in the current directory."
     )
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="action")
+    sub.add_parser("peer", help="one JSON exchange over trusted SSH")
+    from .commands import commands
+
+    commands(sub)
     sub.add_parser("doctor", help="show resource limits and resolved tools")
     sub.add_parser("setup", help="install the locked CPU build")
     sub.add_parser("demo", help="fetch the verified silicon example")
@@ -95,6 +99,14 @@ def show(root, wait=False, as_json=False):
 
 def execute(args):
     op = args.pop("action")
+    if op == "peer":
+        from .peer import serve
+
+        return serve()
+    if args.pop("_tool", False):
+        from .commands import execute_tool
+
+        return execute_tool(op, args)
     if op in (None, "ui"):
         from .ui import Workbench
 

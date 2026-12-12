@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - name: Install from this checkout with managed QE
         run: QELOOM_SOURCE="$PWD" QELOOM_ENGINE=managed sh install.sh
-      - name: Compare real SCF, standalone reference and MPI
+      - name: Compare real SCF, standalone reference, MPI and electronic properties
         run: |
           app=$(readlink "$HOME/.local/bin/qeloom")
           "$(dirname "$app")/python" scripts/smoke.py

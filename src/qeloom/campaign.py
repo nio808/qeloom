@@ -28,7 +28,12 @@ def prepare(
     memory=0,
     pseudo_dir=None,
     key=None,
+    seconds=0,
+    disk=0,
+    workflow=None,
 ):
+    if not 0 <= seconds <= 1e9 or not 0 <= disk <= 1e9:
+        raise ValueError("Use non-negative wall seconds and scratch GiB.")
     inp = read_input(path, pseudo_dir)
     machine = probe()
     launch = resources(machine, ranks, threads, memory)
@@ -50,6 +55,10 @@ def prepare(
             }
         )
     ident = uuid.UUID(key).hex if key else uuid.uuid4().hex
+    if workflow:
+        from .pipeline import check
+
+        workflow = check(inp, workflow, machine, points)
     return {
         "id": ident,
         "created": now(),
@@ -65,6 +74,8 @@ def prepare(
         "tolerance": tolerance,
         "machine": machine,
         "launch": launch,
+        "limits": {"seconds": seconds, "disk": disk},
+        "workflow": workflow,
     }
 
 
@@ -106,6 +117,9 @@ def stage(plan):
             for key, file in (("input", "pw.in"), ("check", "check.in"), ("diff", "input.diff")):
                 atomic(d / file, p[key].encode())
             ensure_inputs(d, plan, p)
+            from .continuation import copy_records
+
+            copy_records(p, d)
             rows.append({"label": p["label"], "state": "queued", "verdict": "unvalidated"})
         save(
             tmp / "state.json",
@@ -128,7 +142,7 @@ def submit(plan):
         old = Path(read(entry)["path"])
         prev = read(old / "plan.json")
         keys = ("id", "source", "source_sha256", "points", "launch", "pseudos", "tolerance")
-        if any(prev[k] != plan[k] for k in keys):
+        if any(prev.get(k) != plan.get(k) for k in (*keys, "limits", "workflow")):
             raise ValueError("Submission ID already used for a different plan.")
         return old
 

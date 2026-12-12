@@ -76,6 +76,21 @@ def run(tmp):
         mpi = wait(other)["rows"][0]
         assert math.isclose(mpi["energy_ry"], float(rows[0]["energy_ry"]), abs_tol=2e-6, rel_tol=0)
         print("Two-rank result", mpi["energy_ry"])
+    from qeloom import continuation
+
+    new = campaign.submit(continuation.extend(root, "6", target=1.0))
+    more = wait(new)
+    assert [r["state"] for r in more["rows"]] == ["reused", "reused", "exited"]
+    props = campaign.submit(
+        campaign.prepare(
+            path, workflow=dict(steps="relax,bands,dos,pdos", grid=4, empty=4, spacing=0.16)
+        )
+    )
+    wait(props)
+    data = read(props / "001/stages/properties.json")
+    assert len(data["bands"]["ev"]) > 3 and len(data["density"]) > 1
+    assert (props / "001/stages/properties.html").stat().st_size > 50000
+    print("Property pipeline and verified continuation passed", flush=True)
     campaign.scratch(root, remove=True)
     assert not (root / "001/scratch").exists()
     assert reports.generate(root, read(root / "state.json")).is_file()

@@ -81,3 +81,15 @@ Screen.short #run-plan, Screen.short #chart-preview {display:none;}
 Screen.large #steps {height:6;}
 Screen.large #metrics {margin:1 0;}
 Screen.large #log {border:round #4c4c4c;}
+.tool-choice {width:100%;margin-bottom:1;}
+.tool-pair {height:2;}
+.tool-pair Label {width:38;color:#d0d0d0;}
+.tool-pair Input {width:1fr;}
+.tool-output {height:auto;min-height:3;border-left:wide #aaa;}
+#pool-grid {height:8;min-height:5;}
+Screen.short #pool-grid {height:5;}
+Screen.narrow .tool-pair Label {width:24;height:2;}
+Screen.narrow .tool-pair {height:3;}
+Screen.narrow #nav Button {padding:0;min-width:1;}
+Screen.tight .tool-choice {margin-bottom:0;}
+Screen.tight #fleet-help, Screen.tight #lab-help {margin-bottom:1;}

@@ -22,6 +22,8 @@ PAGES = {
     "runs": "Runs",
     "visuals": "Visuals",
     "system": "System",
+    "lab": "Lab",
+    "fleet": "Fleet",
 }
 
 
@@ -64,6 +66,7 @@ def layout():
             with Horizontal(classes="row"):
                 yield button("Prepare run", "choose", True)
                 yield button("Refresh", "rescan")
+                yield button("Import", "quick-import-project")
             yield note("", "recent", "sub")
             yield note("", "latest")
         with VerticalScroll(id="prepare", classes="page"):
@@ -140,6 +143,9 @@ def layout():
                 yield button("Check again", "probe")
                 yield button("Set up QE", "install", True)
             yield note("", "installation")
+        from .toolbox import pages
+
+        yield from pages()
     yield note("", "status", "status")
     yield Footer()
 

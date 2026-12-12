@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import traceback
 from pathlib import Path
 
@@ -86,7 +87,9 @@ def reconcile(root):
         collect(root, plan, state)
     if row["state"] in ("checking", "running", "queued"):
         row["state"] = "interrupted"
-    if all(r["verdict"] == "converged" for r in state["rows"]):
+    if all(r["verdict"] == "converged" for r in state["rows"]) and (
+        not plan.get("workflow") or "products" in row
+    ):
         finish(root, state, "completed", "Recovered from exit receipts.")
     else:
         finish(
@@ -101,12 +104,13 @@ def run(root, lease):
     state = read(root / "state.json")
     plan = read(root / "plan.json")
     state["controller"] = identity(os.getpid())
+    state["start_time"] = time.time()
     try:
         for n, p in enumerate(plan["points"]):
             state["current"] = n
             row = state["rows"][n]
             d = root / p["dir"]
-            for kind, phase in [("check", "checking"), ("pw", "running")]:
+            for kind, phase in [] if "reuse" in p else [("check", "checking"), ("pw", "running")]:
                 if (root / "stop").exists() or (root / "cancel").exists():
                     row.update(state="stopped")
                     return finish(root, state, "stopped", "Stop requested.")
@@ -154,13 +158,36 @@ def run(root, lease):
                                 f"Could not verify requested {field}. Inspect check.out.",
                             )
             collect(root, plan, state)
+            if "reuse" in p:
+                row["state"] = "reused"
             if row["state"] == "stopped":
                 return finish(
                     root, state, "stopped", "Stop requested. Checkpoint usability is unverified."
                 )
             if row["verdict"] != "converged":
                 return finish(root, state, "failed", row["reason"])
-            if satisfied(state["rows"][: n + 1], plan["tolerance"]):
+            if plan.get("workflow"):
+                from .pipeline import execute
+
+                def stage_update(stage):
+                    state["message"] = "Workflow · " + stage
+                    update(root, state, "running")
+
+                try:
+                    row["products"] = execute(root, plan, d, lease, stage_update)
+                except Exception as exc:
+                    traceback.print_exc()
+                    return finish(
+                        root,
+                        state,
+                        "stopped"
+                        if any((root / x).exists() for x in ["stop", "cancel"])
+                        else "failed",
+                        str(exc),
+                    )
+            if satisfied(state["rows"][: n + 1], plan["tolerance"]) and not any(
+                "reuse" in r for r in plan["points"][n + 1 :]
+            ):
                 return finish(
                     root, state, "completed", "Energy target met for two successive changes."
                 )
@@ -170,6 +197,8 @@ def run(root, lease):
             "completed",
             "Grid exhausted. Energy target not met."
             if plan["tolerance"]
+            else "Workflow completed. Open Properties for the final structure and electronic results."
+            if plan.get("workflow")
             else "All SCF points validated.",
         )
     except Exception as exc:
