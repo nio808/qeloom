@@ -252,6 +252,8 @@ class Workbench(App):
 
     def complete(self, callback, result, error):
         self.working = False
+        if not self.screen_stack or not self.screen_stack[0].query("#status"):
+            return
         if error:
             self.status(error)
         else:
@@ -523,7 +525,7 @@ class Workbench(App):
 
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted):
         # A queued highlight can arrive after Textual has removed the last screen.
-        if not self.screen_stack:
+        if not self.screen_stack or not event.data_table.is_mounted:
             return
         if event.data_table.id == "pool-grid":
             if self.page == "fleet" and self.widget("fleet-choice").value == "queue":
@@ -553,10 +555,22 @@ class Workbench(App):
             self.action_page("prepare")
 
     def tick(self):
-        if self.screen_stack and self.page == "fleet":
+        # Textual can drain a timer while the default screen still exists but
+        # its child widgets have already begun unmounting.
+        if not self.screen_stack or self.page not in ("fleet", "runs"):
+            return
+        required = (
+            ("fleet-choice", "fleet-value-0", "pool-grid", "pool-caption", "fleet-output")
+            if self.page == "fleet"
+            else ("steps", "jobs", "log", "run-message", "view", "status")
+        )
+        screen = self.screen_stack[0]
+        if any(not screen.query("#" + key) for key in required):
+            return
+        if self.page == "fleet":
             toolbox.refresh(self)
             return
-        if not self.screen_stack or self.page != "runs" or self.root is None:
+        if self.root is None:
             return
         try:
             self.update_run()

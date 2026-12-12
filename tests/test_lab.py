@@ -90,3 +90,13 @@ async def test_lab_fleet_form(sample):
         await p.pause(0.6)
         assert app.widget("pool-grid").row_count == 1
         assert "PAUSED" in str(app.widget("pool-caption").content)
+
+
+async def test_timer_while_fleet_is_unmounting(sample):
+    app = Workbench(project.project(sample))
+    async with app.run_test(size=(100, 34)) as pilot:
+        await pilot.press("f7")
+        await pilot.click("#quick-queue")
+        await pilot.pause(0.25)
+        await app.widget("pool-grid").remove()
+        app.tick()
