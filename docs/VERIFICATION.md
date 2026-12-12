@@ -1,10 +1,12 @@
-# Release record · v0.1.0
+# Release record · v0.1.1
 
-The public installer checks out the pinned [application source](https://github.com/nio808/qeloom/commit/322c3d90d4da4b5bbda64aecb3abc7d95576b05e) by archive digest. The installer, screenshots and documentation are maintained separately from that payload.
+The public installer checks out the pinned [application source](https://github.com/nio808/qeloom/commit/ad6507cf19978db90f2b3c11794d384a07e8a6ef) by archive digest. The installer, screenshots and documentation are maintained separately from that payload.
+
+Version 0.1.1 changes the terminal and report palettes and ignores UI events that arrive after detachment. It preserves the 0.1.0 execution and validation logic. The UI test suite checks neutral widget colors and contrast between the active tab and its label.
 
 ## What to check
 
-* [Native CI jobs for this application](https://github.com/nio808/qeloom/actions/runs/48936408625) install a locked engine on Ubuntu 24.04 x86-64, Ubuntu 24.04 ARM64, macOS 15 Apple Silicon and macOS 15 Intel. Each job runs a real silicon example, compares the two serial energies with independent standalone inputs, tests two MPI ranks when available and exercises cleanup and regeneration. The job result is authoritative for each platform.
+* [Native CI jobs for this application](https://github.com/nio808/qeloom/actions/runs/48942707169) install a locked engine on Ubuntu 24.04 x86-64, Ubuntu 24.04 ARM64, macOS 15 Apple Silicon and macOS 15 Intel. Each job runs a real silicon example, compares the two serial energies with independent standalone inputs, tests two MPI ranks when available and exercises cleanup and regeneration. The job result is authoritative for each platform.
 * [Automated tests](../tests/) exercise preservation of comments, CRLF and offsets, malformed inputs, resource bounds, duplicate submission, clean and force stops, a killed controller, missing and truncated results, disagreement between XML and output, post-run tampering, cleanup, preset editing and TUI detachment. Process-failure tests use a controlled stand-in. The separate [smoke script](../scripts/smoke.py) calls real Quantum ESPRESSO.
 * On Windows, a temporary Ubuntu 24.04 distribution under WSL2 was used for the local checks. The installer ran under a fresh Linux home with no QE on PATH. The public script fetched the application and engine. The CLI created the silicon project, ran 2×2×2 and 4×4×4, listed the scratch paths, removed scratch and regenerated the report from retained data.
 

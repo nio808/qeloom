@@ -4,7 +4,7 @@ set -eu
 umask 077
 base="${QELOOM_APP_DIR:-$HOME/.local/share/qeloom-app}"
 bin="${QELOOM_BIN_DIR:-$HOME/.local/bin}"
-release=v0.1.0
+release=v0.1.1
 fail() { echo "qeloom: $*" >&2; exit 1; }
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) triple=x86_64-unknown-linux-gnu; sum=8c88519b0ef0af9801fcdee419bbb12116bd9e6b18e162ae093c932d8b264050 ;;
@@ -31,8 +31,8 @@ dest=$(mktemp -d "$base/$release.XXXXXXXX")
 if [ -n "${QELOOM_SOURCE:-}" ]; then
   cp -R "$QELOOM_SOURCE/src" "$QELOOM_SOURCE/pyproject.toml" "$QELOOM_SOURCE/uv.lock" "$dest/"
 else
-  get "https://codeload.github.com/nio808/qeloom/tar.gz/322c3d90d4da4b5bbda64aecb3abc7d95576b05e" "$dest/app.tar.gz"
-  verify "$dest/app.tar.gz" bb0ee29b7d3561fc62d56ea499e76dad77d651885c812a844c890f469a5211c9
+  get "https://codeload.github.com/nio808/qeloom/tar.gz/ad6507cf19978db90f2b3c11794d384a07e8a6ef" "$dest/app.tar.gz"
+  verify "$dest/app.tar.gz" 791cd474e64c1c24391f8c8c0fe6086efdf68b1bdf08d2cd198ee816b5c02956
   tar -xzf "$dest/app.tar.gz" --strip-components=1 -C "$dest"
 fi
 get "https://github.com/astral-sh/uv/releases/download/0.11.21/uv-$triple.tar.gz" "$dest/uv.tar.gz"

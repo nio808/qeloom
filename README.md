@@ -4,6 +4,8 @@
 
 **A terminal workbench for local Quantum ESPRESSO SCF studies.** Start in the folder open in your IDE. Review the exact input diff and CPU budget, run one calculation or a sequential study, close the terminal and return to a verified comparison.
 
+QELoom opens in black and white. Inverted rows mark the selection, underlined controls show keyboard focus and signed diffs distinguish added and removed lines. Reports and PNG plots use the same monochrome palette.
+
 ![QELoom showing a project and the selected silicon input](docs/project.png)
 
 ## Install
@@ -11,7 +13,7 @@
 Use a terminal on macOS, glibc Linux, or **inside Ubuntu on WSL2**. The installer needs curl, tar and sha256sum or shasum. Allow 3 GiB free for the app, runtime, packages and caches, plus space for your calculations.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/nio808/qeloom/v0.1.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/nio808/qeloom/v0.1.1/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 qeloom
 ```
