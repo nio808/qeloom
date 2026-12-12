@@ -12,6 +12,7 @@ from textual.widgets import (
     Label,
     Log,
     Select,
+    Sparkline,
     Static,
 )
 
@@ -95,6 +96,7 @@ def layout():
                 yield from field("threads", "Threads per rank", "1")
                 yield from field("memory", "Free GiB required", "0")
             yield note("", "capacity")
+            yield note("", "run-plan", "details")
             with Horizontal(classes="row"):
                 yield button("Review changes", "review", True)
                 yield button("Presets", "presets")
@@ -124,6 +126,9 @@ def layout():
                 yield button("Find graphs", "find", True)
             yield note("", "availability")
             yield table("charts")
+            with Horizontal(id="chart-preview"):
+                yield note("", "plot-values")
+                yield Sparkline([], id="trend")
             with Horizontal(classes="row"):
                 yield button("Generate HTML", "generate", True)
                 yield button("Open graph", "open")

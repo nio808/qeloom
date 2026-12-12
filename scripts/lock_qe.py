@@ -25,9 +25,10 @@ async def profile(target, gateway):
         host += [virtual("glibc", "2.28"), virtual("linux", "5.15")]
     else:
         host.append(virtual("osx", "13"))
+    mpi = "openmpi" if target == "osx-64" else "mpich"
     records = await r.solve(
         ["conda-forge"],
-        ["qe ==7.6 mpi_mpich*", "libblas * *openblas"],
+        [f"qe ==7.6 mpi_{mpi}*", "libblas * *openblas"],
         gateway=gateway,
         platforms=[target, "noarch"],
         virtual_packages=host,
@@ -36,7 +37,7 @@ async def profile(target, gateway):
     size = sum(p.size for p in records)
     print(target, len(packages), size, flush=True)
     (OUT / f"{target}.txt").write_text(
-        f"# download_bytes={size}\n@EXPLICIT\n" + "\n".join(packages) + "\n"
+        f"# download_bytes={size}\n@EXPLICIT\n" + "\n".join(packages) + "\n", newline="\n"
     )
 
 

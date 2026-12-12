@@ -67,3 +67,13 @@ Screen.tight #log {min-height:3;}
 Screen.tight #workspace .title, Screen.tight #visuals .title {margin:1 0;}
 Screen.tight #browser, Screen.tight #charts {margin:1 0;}
 #card .row {height:3;}
+#chart-preview {height:6;padding:1 2;background:#132735;margin:1 0;}
+#plot-values {width:35;height:auto;color:#a3c5d7;margin:0;}
+#trend {width:1fr;height:4;background:#0d1d29;}
+#trend > .sparkline--min-color {color:#40729c;}
+#trend > .sparkline--max-color {color:#72e5c5;}
+#run-plan {color:#bce0da;border-left:wide #42797a;margin:1 0;}
+Screen.short #run-plan, Screen.short #chart-preview {display:none;}
+Screen.large #steps {height:6;}
+Screen.large #metrics {margin:1 0;}
+Screen.large #log {border:round #294251;}

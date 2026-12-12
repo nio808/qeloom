@@ -88,7 +88,11 @@ def resources(machine, ranks, threads, memory):
     cmd = [machine["mpi"], *host, "-n", str(ranks)] if ranks > 1 else []
     cmd += [machine["pw"], "-in", "pw.in"]
     env = {
-        **({"MPICH_INTERFACE_HOSTNAME": "localhost", "HYDRA_IFACE": "lo0"} if local_mac else {}),
+        **(
+            {"MPICH_INTERFACE_HOSTNAME": "localhost", "HYDRA_IFACE": "lo0"}
+            if local_mac and platform.machine() == "arm64"
+            else {}
+        ),
         **(transport_env() if managed else {}),
         "OMP_NUM_THREADS": str(threads),
         "OPENBLAS_NUM_THREADS": "1",

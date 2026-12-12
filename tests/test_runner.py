@@ -51,6 +51,12 @@ def test_receipts_cleanup_and_tamper(sample):
     assert (root / "report.html").is_file()
     assert len(reports.suggestions(root)) == 3
     assert campaign.scratch(root)["paths"]
+    foreign = root / "001/scratch/user-notes.txt"
+    foreign.write_text("keep")
+    with pytest.raises(ValueError, match="Unrecognized"):
+        campaign.scratch(root, True)
+    assert foreign.read_text() == "keep"
+    foreign.unlink()
     campaign.scratch(root, True)
     assert (root / "001/result.xml").exists()
     assert not (root / "001/scratch").exists()

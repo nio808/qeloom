@@ -121,7 +121,9 @@ class Workbench(App):
 
     def on_resize(self, event):
         if self.screen_stack:
-            self.screen_stack[0].set_class(event.size.width < 90 or event.size.height < 36, "tight")
+            self.screen_stack[0].set_class(event.size.width < 90 or event.size.height < 37, "tight")
+            self.screen_stack[0].set_class(event.size.height < 30, "short")
+            self.screen_stack[0].set_class(event.size.height >= 34, "large")
             self.screen_stack[0].set_class(event.size.width < 74, "narrow")
 
     def on_mount(self):
@@ -288,6 +290,38 @@ class Workbench(App):
             }[mode],
         )
 
+        self.update_plan()
+
+    def on_input_changed(self, event: Input.Changed):
+        if (
+            event.input.id in ("ranks", "threads", "points", "tolerance", "memory")
+            and self.page == "prepare"
+        ):
+            self.update_plan()
+
+    def update_plan(self):
+        mode = self.widget("mode").value
+        if mode not in ("single", "mesh", "cutoff"):
+            return
+        points = self.value("points") if mode != "single" else "Source mesh and cutoff"
+        count = len(points.split(",")) if points else 0
+        try:
+            cpus = int(self.value("ranks")) * int(self.value("threads"))
+            capacity = f"{cpus} / {self.machine['cpus']} logical CPUs"
+        except ValueError:
+            capacity = "Enter integer ranks and threads"
+        threshold = self.value("tolerance")
+        rule = (
+            f"Two changes ≤ {threshold} meV/atom"
+            if threshold and mode != "single"
+            else "Run all points"
+        )
+        self.show(
+            "run-plan",
+            f"{count} SCF calculation{'s' if count != 1 else ''}   /   {capacity}   /   {rule}\n"
+            + (points[:88].replace(",", "  →  ") if points else "List sweep points above"),
+        )
+
     def on_select_changed(self, event: Select.Changed):
         if event.select.id == "mode":
             self.widget("points").value = ""
@@ -405,7 +439,35 @@ class Workbench(App):
 
         self.call_from_thread(show_preview)
 
+    @work(thread=True, exclusive=True, group="graph-preview", exit_on_error=False)
+    def preview_chart(self, option):
+        title, path = option
+        if path.is_dir():
+            rows = read(path / "state.json")["rows"]
+            field = "energy_ry" if title == "Total energy" else "delta_mev_atom"
+            values = [r[field] for r in rows if r.get(field) is not None]
+        else:
+            key = "accuracy" if title == "Estimated SCF accuracy" else "energy"
+            with path.open(errors="replace") as lines:
+                values = [v for kind, step, v in trace(lines) if kind == key and step]
+        if not values:
+            return
+        unit = "meV/atom" if title == "Energy change" else "Ry"
+
+        def show_plot():
+            i = self.widget("charts").cursor_row
+            if 0 <= i < len(self.options) and self.options[i] == option:
+                self.show(
+                    "plot-values",
+                    f"{title}   /   {len(values)}\n\nFirst   {values[0]:.8g} {unit}\nLast    {values[-1]:.8g} {unit}",
+                )
+                self.widget("trend").data = values
+
+        self.call_from_thread(show_plot)
+
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted):
+        if event.data_table.id == "charts" and event.cursor_row < len(self.options):
+            self.preview_chart(self.options[event.cursor_row])
         if event.data_table.id == "inputs" and event.cursor_row < len(self.files):
             self.preview_input(self.files[event.cursor_row])
         if event.data_table.id == "jobs" and event.cursor_row < len(self.jobs):
@@ -454,9 +516,9 @@ class Workbench(App):
                 )
             steps.move_cursor(row=s["current"])
             self.last_rows = s["rows"]
-            jobs = self.widget("jobs")
-            if root in self.jobs:
-                jobs.update_cell_at((self.jobs.index(root), 2), s["state"])
+        jobs = self.widget("jobs")
+        if root in self.jobs:
+            jobs.update_cell_at((self.jobs.index(root), 2), s["state"])
         self.show("run-path", str(root))
         self.show(
             "phase",
@@ -475,6 +537,9 @@ class Workbench(App):
             if stats
             else ""
         )
+        row = s["rows"][steps.cursor_row]
+        if receipt := row.get("exit"):
+            hint = f"{receipt['seconds']}s   Peak RSS ~{receipt['peak_rss_mib']} MiB   "
         self.show("metrics", hint + spark(log))
         self.widget("stop").disabled = self.widget("cancel").disabled = not active
         self.widget("scratch").disabled = active
@@ -492,6 +557,7 @@ class Workbench(App):
 
         def done(options):
             self.options = options
+            self.widget("chart-preview").display = bool(options) and self.size.height >= 30
             self.graph = None
             table = self.widget("charts")
             table.clear()

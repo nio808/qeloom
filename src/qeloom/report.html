@@ -18,6 +18,7 @@ pre{overflow:auto;font-size:13px}summary{cursor:pointer;font-weight:600}#help{fo
 <header><div><strong>QELoom &nbsp; / &nbsp; SCF</strong><span id="name"></span></div></header>
 <main><div class="line"><h1 id="title"></h1><nav></nav></div><p id="summary"></p>
 <section><div class="line"><label id="point" for="slider"></label><output id="value" aria-live="polite"></output></div>
+<div class="line" id="context" style="font-size:14px;color:#496568"></div>
 <svg tabindex="0" role="img" aria-label="Interactive plot. Use arrow keys to move between samples."></svg>
 <input id="slider" type="range" min="0" value="0" aria-label="Selected point">
 <div id="help">Hover, drag or use the arrow keys to inspect a point. Horizontal spacing follows sample order.</div></section>
@@ -39,7 +40,13 @@ function select(i){
  index=Math.min(chart.points.length-1,Math.max(0,i)); slider.value=index;
  const [key,val]=chart.points[index], [x,y]=positions[index];
  q('#point').textContent=data.axis+'  /  '+key;
- q('#value').textContent=val+' '+chart.unit;
+ q('#value').textContent=Number(val.toPrecision(11))+' '+chart.unit;
+ const row=data.provenance.values?.find(r=>r.point===key);
+ q('#context').textContent=row?[
+   row.iterations+' SCF cycles',row.ecutwfc_ry+' Ry cutoff',
+   row.delta_mev_atom==null?'Reference point':'Δ '+Number(row.delta_mev_atom.toPrecision(5))+' meV/atom',
+   data.provenance.requested_mev_atom?'Target ≤ '+data.provenance.requested_mev_atom+' meV/atom':''
+ ].filter(Boolean).join('   ·   '):'';
  marker.setAttribute('cx',x);marker.setAttribute('cy',y);guide.setAttribute('x1',x);guide.setAttribute('x2',x);
  const previous=q('tr.focus'); if(previous)previous.classList.remove('focus');
  q('tbody').children[index].classList.add('focus')
@@ -47,13 +54,22 @@ function select(i){
 function draw(){
  svg.replaceChildren();const w=svg.clientWidth, x0=w<460?82:115, end=w-18, h=295;
  const yValues=chart.points.map(p=>chart.log?Math.log10(p[1]):p[1]);
- let lo=Math.min(...yValues),hi=Math.max(...yValues);
+ const target=chart.unit==='meV/atom'?data.provenance.requested_mev_atom:0;
+ let lo=yValues.reduce((a,b)=>Math.min(a,b)),hi=yValues.reduce((a,b)=>Math.max(a,b));
+ if(target){lo=Math.min(lo,target);hi=Math.max(hi,target)}
  const pad=(hi-lo)*0.12||Math.max(Math.abs(hi)*.001,.001);lo-=pad; hi+=pad;
+ if(chart.unit==='meV/atom')lo=Math.max(0,lo);
  const count=yValues.length, x=i=>count===1?(x0+end)/2:x0+(end-x0)*i/(count-1);
+ if(target){
+  const y=h-(target-lo)*(h-18)/(hi-lo);
+  el('rect',{x:x0,y,width:end-x0,height:h-y,fill:'#dbfaf0'});
+  el('line',{x1:x0,y1:y,x2:end,y2:y,stroke:'#b06529','stroke-width':2,'stroke-dasharray':'6 4'});
+  el('text',{x:x0+6,y:y-7,fill:'#94511f','font-size':12},'Target  '+target+' meV/atom');
+ }
  for(let i=0;i<=5;i++){
   let y=h-i*(h-18)/5,v=lo+(hi-lo)*i/5;
   el('line',{x1:x0,y1:y,x2:end,y2:y,stroke:'#d8e4e4'});
-  el('text',{x:x0-8,y:y+4,'text-anchor':'end',fill:'#48616a','font-size':11},chart.log?(10**v).toExponential(1):v.toPrecision(w<460?6:9));
+  el('text',{x:x0-8,y:y+4,'text-anchor':'end',fill:'#48616a','font-size':12},chart.log?(10**v).toExponential(1):Number(v.toPrecision(w<460?6:9)));
  }
  positions=yValues.map((v,i)=>[x(i),h-(v-lo)*(h-18)/(hi-lo)]);
  el('polyline',{points:positions.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#07857a','stroke-width':2.5});

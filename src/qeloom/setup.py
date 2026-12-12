@@ -81,7 +81,7 @@ def profile():
 def preview():
     target, _, size = profile()
     return (
-        f"QE 7.6 + MPICH  /  {target}\n{home()}/engines\n"
+        f"QE 7.6 + {'Open MPI' if target == 'osx-64' else 'MPICH'}  /  {target}\n{home()}/engines\n"
         f"About {size // 10**6 + 20} MB download. Allow 2 GiB free. No sudo."
     )
 

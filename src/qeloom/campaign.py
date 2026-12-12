@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import __version__
 from .inputs import read_input, variants
+from .inventory import check_scratch
 from .machine import probe, resources
 from .project import output_root
 from .store import Busy, atomic, digest, history, home, lock, now, read, save, sha
@@ -164,7 +165,8 @@ def snapshot(root):
             with lock():
                 from .runner import reconcile
 
-                reconcile(root)
+                if read(root / "state.json")["state"] in ACTIVE:
+                    reconcile(root)
                 state = read(root / "state.json")
         except Busy:
             pass
@@ -202,6 +204,14 @@ def scratch(root, remove=False):
         )
         info = {"paths": [str(p) for p in paths], "logical_bytes": size}
         if remove and paths:
+            receipt = root / "inventory.json"
+            if not receipt.is_file() or sha(receipt) != state.get("inventory_sha256"):
+                raise ValueError(
+                    "Missing or altered completion inventory. Keep scratch for manual review."
+                )
+            manifest = read(receipt)["files"]
+            for d in paths:
+                check_scratch(root, d, manifest)
             for d in paths:
                 shutil.rmtree(d)
             save(root / "cleanup.json", dict(info, removed=now()))

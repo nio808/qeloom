@@ -1,12 +1,14 @@
 """Single sequential controller. An ambiguous attempt is never relaunched."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 import traceback
 from pathlib import Path
 
+from .inventory import record
 from .machine import probe
 from .science import MEV_PER_RY, satisfied, validate
 from .store import now, read, save, sha, tail
@@ -65,6 +67,11 @@ def finish(root, state, phase, message):
         except Exception as exc:
             traceback.print_exc()
             state["report_error"] = str(exc)
+    try:
+        record(root)
+        state["inventory_sha256"] = sha(root / "inventory.json")
+    except OSError as exc:
+        state["inventory_error"] = str(exc)
     state["finished"] = now()
     update(root, state, phase)
 
@@ -127,6 +134,25 @@ def run(root, lease):
                         return finish(
                             root, state, "failed", "Initialization failed. Inspect check.out."
                         )
+                    with (d / "check.out").open(errors="replace") as lines:
+                        header = lines.read(16384)
+                    for field, pattern in (
+                        ("ranks", r"Number of MPI processes:\s+(\d+)"),
+                        ("threads", r"Threads/MPI process:\s+(\d+)"),
+                    ):
+                        observed = re.search(pattern, header)
+                        if observed:
+                            row["observed_" + field] = int(observed[1])
+                        if (observed and int(observed[1]) != job[field]) or (
+                            not observed and job[field] > 1
+                        ):
+                            row.update(state="exited", verdict="setup failed", exit=receipt)
+                            return finish(
+                                root,
+                                state,
+                                "failed",
+                                f"Could not verify requested {field}. Inspect check.out.",
+                            )
             collect(root, plan, state)
             if row["state"] == "stopped":
                 return finish(
