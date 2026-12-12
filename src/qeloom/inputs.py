@@ -46,9 +46,11 @@ class Imported:
     grid: tuple
     cutoff: float
 
-    def render(self, mesh=None, cutoff=None, check=False):
+    def render(self, mesh=None, cutoff=None, check=False, restart=False):
         outdir = "'./scratch/check/'" if check else "'./scratch/'"
         edits = {"pseudo_dir": "'./pseudos/'", "outdir": outdir}
+        if restart:
+            edits["restart_mode"] = "'restart'"
         if "wfcdir" in self.spans:
             edits["wfcdir"] = outdir
         if mesh:

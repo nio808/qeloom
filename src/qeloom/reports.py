@@ -199,7 +199,8 @@ def generate(root, state, selected=None):
         "name": Path(plan["source"]).name,
         "id": plan["id"][:12],
         "axis": axis,
-        "summary": f"{len(rows)} of {len(plan['points'])} points validated. "
+        "summary": ("Initial SCF only. " if plan.get("workflow") else "")
+        + f"{len(rows)} of {len(plan['points'])} points validated. "
         + state.get("message", "")
         + " Energy agreement alone does not establish convergence of other observables.",
         "charts": charts,
@@ -228,6 +229,10 @@ def generate(root, state, selected=None):
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=160)
     atomic(root / "energy.png", buf.getvalue())
+    for ext in ("svg", "pdf"):
+        buf = io.BytesIO()
+        fig.savefig(buf, format=ext)
+        atomic(root / ("energy." + ext), buf.getvalue())
     save(
         root / "plot.json",
         {

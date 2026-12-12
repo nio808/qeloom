@@ -10,7 +10,22 @@ from pathlib import Path
 import psutil
 
 from .campaign import ensure_inputs
-from .store import now, read, save, sha
+from .store import atomic, now, read, save, sha
+
+
+def check_limits(root, plan, start):
+    limits = plan.get("limits", {})
+    if limits.get("seconds") and time.time() - start >= limits["seconds"]:
+        atomic(root / "stop", b"Wall time reached")
+    if limits.get("disk"):
+        total = sum(
+            f.stat().st_size
+            for folder in root.glob("*/scratch")
+            for f in folder.rglob("*")
+            if f.is_file() and not f.is_symlink()
+        )
+        if total >= limits["disk"] * 2**30:
+            atomic(root / "stop", b"Scratch budget reached")
 
 
 def identity(pid):
@@ -33,6 +48,7 @@ def supervise(root, index, kind, lease):
     env = dict(os.environ, **launch["env"])
     env["PATH"] = str(Path(plan["machine"]["pw"]).parent) + os.pathsep + env.get("PATH", "")
     start = time.monotonic()
+    started = read(root / "state.json").get("start_time", time.time())
     stopped, killed, peak = False, None, 0
     out = d / (kind + ".out")
     with out.open("xb") as log:
@@ -53,6 +69,7 @@ def supervise(root, index, kind, lease):
             leader = psutil.Process(proc.pid)
             tracked = {}
             while proc.poll() is None:
+                check_limits(root, plan, started)
                 if (root / "cancel").exists():
                     stopped = True
                     if killed is None or time.monotonic() - killed > 3:
