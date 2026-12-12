@@ -14,6 +14,29 @@ async def settle(app, pilot, check=lambda: True):
     raise AssertionError(app.widget("status").content)
 
 
+async def test_monochrome_navigation(sample):
+    app = Workbench(project.project(sample))
+    async with app.run_test(size=(90, 30)) as pilot:
+        await settle(app, pilot, lambda: bool(app.files))
+        assert app.theme == "qeloom-mono"
+        for key, page in (
+            ("f1", "workspace"),
+            ("f2", "prepare"),
+            ("f4", "visuals"),
+            ("f5", "system"),
+        ):
+            await pilot.press(key)
+            await settle(app, pilot)
+            active = app.widget("nav-" + page)
+            assert active.has_class("selected")
+            assert active.styles.background.brightness > 0.8
+            assert active.styles.color.brightness < 0.2
+            for widget in app.screen.query("*"):
+                for color in [widget.styles.background, widget.styles.color]:
+                    if color.a:
+                        assert color.r == color.g == color.b, (widget, color)
+
+
 async def test_presets_and_review(sample):
     a = Workbench(project.project(sample))
     async with a.run_test(size=(90, 30)) as p:

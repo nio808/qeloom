@@ -217,8 +217,8 @@ def generate(root, state, selected=None):
 
     fig = Figure(figsize=(7.6, 4.4), layout="constrained")
     ax = fig.subplots()
-    ax.plot([r["point"] for r in rows], [r["energy_ry"] for r in rows], "o-", color="#087967")
-    ax.grid(axis="y", color="#dfebe9")
+    ax.plot([r["point"] for r in rows], [r["energy_ry"] for r in rows], "o-", color="#111111")
+    ax.grid(axis="y", color="#dfdfdf")
     ax.set(xlabel=axis, ylabel="Total energy (Ry)", title=Path(plan["source"]).name + "  /  SCF")
     ax.ticklabel_format(useOffset=False, axis="y")
     if len(rows) > 6:

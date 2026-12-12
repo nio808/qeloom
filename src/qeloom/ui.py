@@ -12,6 +12,7 @@ from pathlib import Path
 from rich.text import Text
 from textual import work
 from textual.app import App, SystemCommand
+from textual.theme import Theme
 from textual.widgets import Button, DataTable, Input, Select
 
 from . import campaign, flows, project, reports, setup
@@ -39,9 +40,9 @@ def review(plan):
     n = len(plan["points"])
     text = Text(
         f"{n} point(s)   /   {job['ranks']} MPI × {job['threads']} threads   /   {job['budget_gib']} GiB admission\n",
-        style="bold #7ae2ce",
+        style="bold #ffffff",
     )
-    text.append(f"{shlex.join(job['command'])}\nSave to {plan['folder']}\n", style="#aecdd5")
+    text.append(f"{shlex.join(job['command'])}\nSave to {plan['folder']}\n", style="#cfcfcf")
     if plan["tolerance"]:
         text.append(f"Stop after two successive energy changes ≤ {plan['tolerance']} meV/atom.\n")
     for name, p in plan["pseudos"].items():
@@ -50,11 +51,13 @@ def review(plan):
     for p in plan["points"]:
         text.append(
             f"\n{p['dir']}  /  {p['label']}   ·   {p['cutoff']} Ry   ·   {p['grid'] or 'gamma'}\n",
-            style="bold #ffca83",
+            style="bold #ffffff",
         )
         for line in p["diff"].splitlines():
-            color = {"+": "#76eac7", "-": "#ff9d94", "@": "#91bad9"}.get(line[:1], "#b0c5d0")
-            text.append(clean(line) + "\n", style=color)
+            style = {"+": "bold #ffffff", "-": "italic #bdbdbd", "@": "underline #dedede"}.get(
+                line[:1], "#aaaaaa"
+            )
+            text.append(clean(line) + "\n", style=style)
     return text
 
 
@@ -127,7 +130,24 @@ class Workbench(App):
             self.screen_stack[0].set_class(event.size.width < 74, "narrow")
 
     def on_mount(self):
-        self.theme = "textual-dark"
+        # Cover built-in widgets too, including the command palette, overlays and footer.
+        self.register_theme(
+            Theme(
+                name="qeloom-mono",
+                primary="#ffffff",
+                secondary="#cccccc",
+                accent="#e0e0e0",
+                background="#000000",
+                surface="#121212",
+                panel="#202020",
+                foreground="#eeeeee",
+                success="#ffffff",
+                warning="#dedede",
+                error="#ffffff",
+                dark=True,
+            )
+        )
+        self.theme = "qeloom-mono"
         for key, headers in {
             "inputs": ["Input", "Location"],
             "jobs": ["Campaign", "Source", "Status", "Started · UTC"],
@@ -247,7 +267,7 @@ class Workbench(App):
                 self.widget("peek").update(
                     Text(
                         "SILICON STARTER\n\npseudos/\n01-scf/inputs/\n01-scf/runs/\nvisuals/",
-                        style="#8acfbf",
+                        style="#dadada",
                     )
                 )
             if self.page == "workspace":
@@ -419,7 +439,7 @@ class Workbench(App):
         try:
             inp = read_input(path)
             grid = " × ".join(map(str, inp.grid[:3])) or "Gamma"
-            preview = Text("SCF    /    " + inp.prefix + "\n", style="bold #7ce5d1")
+            preview = Text("SCF    /    " + inp.prefix + "\n", style="bold #ffffff")
             for label, value in [
                 ("Atoms", inp.nat),
                 ("Mesh", grid),
@@ -427,10 +447,10 @@ class Workbench(App):
                 ("SCF target", inp.fields.get("conv_thr", "QE default")),
                 ("UPFs", ", ".join(inp.pseudos)),
             ]:
-                preview.append(f"\n{label:<13}", style="#91adbb")
-                preview.append(clean(str(value)), style="#eef9ff")
+                preview.append(f"\n{label:<13}", style="#b5b5b5")
+                preview.append(clean(str(value)), style="#ffffff")
         except (OSError, ValueError) as exc:
-            preview = Text("CHECK INPUT\n\n" + clean(str(exc)), style="#ffca83")
+            preview = Text("CHECK INPUT\n\n" + clean(str(exc)), style="#ffffff")
 
         def show_preview():
             i = self.widget("inputs").cursor_row
