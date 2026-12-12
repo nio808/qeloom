@@ -12,6 +12,11 @@ from .store import home, read, sha
 GIB = 1024**3
 
 
+def transport_env():
+    """The managed Linux profile runs on one host, including hosts without usable NICs."""
+    return {"UCX_TLS": "self,sm"} if platform.system() == "Linux" else {}
+
+
 def engine():
     override = os.environ.get("QELOOM_PW")
     if override:
@@ -79,7 +84,9 @@ def resources(machine, ranks, threads, memory):
         raise ValueError("Need writable run storage and at least 0.1 GiB free.")
     cmd = [machine["mpi"], "-n", str(ranks)] if ranks > 1 else []
     cmd += [machine["pw"], "-in", "pw.in"]
+    managed = Path(machine["pw"]).is_relative_to(home() / "engines")
     env = {
+        **(transport_env() if managed else {}),
         "OMP_NUM_THREADS": str(threads),
         "OPENBLAS_NUM_THREADS": "1",
         "MKL_NUM_THREADS": "1",

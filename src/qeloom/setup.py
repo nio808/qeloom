@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from .machine import transport_env
 from .store import atomic, home, lock, now, save, sha, tail
 
 PACKAGE = Path(__file__).parent
@@ -130,7 +131,7 @@ def install(status=print):
                 capture_output=True,
                 stdin=subprocess.DEVNULL,
                 timeout=35,
-                env=dict(os.environ, OMP_NUM_THREADS="1"),
+                env=dict(os.environ, OMP_NUM_THREADS="1", **transport_env()),
             )
             if b"Program PWSCF" not in check.stdout:
                 raise ValueError(

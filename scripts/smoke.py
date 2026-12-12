@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from qeloom import campaign, project, reports
-from qeloom.machine import probe
+from qeloom.machine import probe, transport_env
 from qeloom.science import evidence
 from qeloom.store import read
 
@@ -53,7 +53,7 @@ def run(tmp):
             subprocess.run(
                 [m["pw"], "-in", "ref.in"],
                 cwd=d,
-                env=dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1"),
+                env=dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", **transport_env()),
                 check=True,
                 stdout=f,
                 stderr=subprocess.STDOUT,
