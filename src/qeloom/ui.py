@@ -486,6 +486,9 @@ class Workbench(App):
         self.call_from_thread(show_plot)
 
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted):
+        # A queued highlight can arrive after Textual has removed the last screen.
+        if not self.screen_stack:
+            return
         if event.data_table.id == "charts" and event.cursor_row < len(self.options):
             self.preview_chart(self.options[event.cursor_row])
         if event.data_table.id == "inputs" and event.cursor_row < len(self.files):
@@ -510,7 +513,7 @@ class Workbench(App):
             self.action_page("prepare")
 
     def tick(self):
-        if self.page != "runs" or self.root is None:
+        if not self.screen_stack or self.page != "runs" or self.root is None:
             return
         try:
             self.update_run()

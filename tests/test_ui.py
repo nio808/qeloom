@@ -70,6 +70,8 @@ async def test_detach_reopen_visuals(sample, monkeypatch):
         await settle(a, p, lambda: bool(a.root))
         assert a.page == "runs"
     root = a.root
+    # A final scheduled refresh must be harmless after detaching.
+    a.tick()
     end = time.monotonic() + 25
     while campaign.snapshot(root)["state"] in campaign.ACTIVE:
         assert time.monotonic() < end
