@@ -19,7 +19,7 @@ def pages():
             yield note("Research tools" if page == "lab" else "Machines & queue", style="title")
             yield Select(
                 [(title, op) for op, (title, _, _) in group.items()],
-                value=next(iter(group)),
+                value="workflow" if page == "lab" else "connect",
                 allow_blank=False,
                 compact=True,
                 id=page + "-choice",
@@ -47,6 +47,7 @@ def pages():
                 with Horizontal(classes="row", id="pool-controls"):
                     for op in ("pause", "resume", "first", "skip", "retry", "stop"):
                         yield button(op.title(), "batch-" + op)
+                    yield button("Inspect", "inspect-task")
             yield note("", page + "-output", "details tool-output")
 
 
@@ -79,8 +80,8 @@ def populate(app, page):
         folder=str(app.folder / "pseudos"),
     )
     for i, box in enumerate(app.widget(page).query(".tool-pair")):
-        box.display = i < len(fields)
-        if not box.display:
+        box.display = i < len(fields) and not (op == "dispatch" and i > 8)
+        if i >= len(fields):
             continue
         name, caption, value = fields[i]
         app.widget(f"{page}-label-{i}").update(caption)
@@ -100,6 +101,20 @@ def populate(app, page):
         app.widget("fleet-go").display = op != "queue"
     if op == "queue":
         refresh(app)
+
+
+def options(app):
+    if app.widget("fleet-choice").value == "dispatch":
+        steps = app.value("fleet-value-8")
+        for i, shown in [
+            (9, "dos" in steps),
+            (10, "bands" in steps or "dos" in steps),
+            (11, "bands" in steps),
+        ]:
+            field = app.widget(f"fleet-value-{i}")
+            if not field.value:
+                field.value = commands.FLEET["dispatch"][2][i][2]
+            app.widget(f"fleet-pair-{i}").display = shown
 
 
 def refresh(app):
@@ -154,6 +169,9 @@ def submit(app, page):
     op = app.widget(page + "-choice").value
     title, hint, fields = commands.CATALOG[op]
     args = {name: app.value(f"{page}-value-{i}") for i, (name, _, _) in enumerate(fields)}
+    if op == "dispatch":
+        for name, caption, default in fields[9:]:
+            args[name] = args[name] or default
 
     def done(result):
         if op == "import":
@@ -190,6 +208,13 @@ def submit(app, page):
 
     if op in commands.PLANNED:
         app.task("Checking inputs and capabilities…", lambda: commands.plan(op, args), planned)
+    elif op == "analyze" and args["name"] not in ("list", "timing", "eos"):
+        app.confirm(
+            "Run installed Python extension?",
+            "Use trusted plugins only. This will execute local code from " + args["name"],
+            "Continue",
+            execute,
+        )
     elif op in {"manage", "halt", "explain", "benchmark", "export", "pseudos", "import", "connect"}:
         app.confirm(
             title,
@@ -208,6 +233,14 @@ def handle(app, key):
         select(app, key[6:])
     elif key in ("lab-go", "fleet-go"):
         submit(app, key.split("-")[0])
+    elif key == "inspect-task":
+        idx = app.widget("pool-grid").cursor_row
+        rows = getattr(app, "batch_rows", [])
+        if not 0 <= idx < len(rows):
+            raise ValueError("Select a completed task.")
+        d, t = rows[idx]
+        folder = d / t["id"]
+        open_file(folder / ("001/stages/properties.html" if t.get("workflow") else "report.html"))
     elif key.startswith("batch-"):
         op = key[6:]
         idx = app.widget("pool-grid").cursor_row

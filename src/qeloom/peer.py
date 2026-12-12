@@ -16,6 +16,9 @@ from .store import Busy, clean, digest, find, history, home, now, read, save, ta
 
 LIMIT = 128 * 1024**2
 PROTOCOL = 1
+PRODUCT = re.compile(
+    r"001/stages/(?:(?:relax|final-scf|charge|bands|bands-x|nscf|dos|pdos)/(?:pw\.in|pw\.out|launch\.json|exit\.json|result\.xml)|properties\.json|stages\.json|bands\.dat(?:\.gnu)?|density\.cube|dos\.dat|projection\.pdos_[A-Za-z0-9_.#()+-]+)"
+)
 
 
 def alias(host):
@@ -48,7 +51,9 @@ def install_files(folder, files):
     if folder.resolve() != folder:
         raise ValueError("Transfer destinations cannot contain symlinks.")
     for name, item in files.items():
-        if not re.fullmatch(SAFE, name):
+        if not re.fullmatch(SAFE, name) and not re.fullmatch(
+            r"projection\.pdos_[A-Za-z0-9_.#()+-]+", name
+        ):
             raise ValueError("Invalid file name.")
         path = folder / name
         data = unpack(item)
@@ -151,6 +156,8 @@ def handle(req):
         install_files(folder, {"task.in": req["input"]})
         install_files(folder / "pseudos", req["pseudos"])
         if req.get("slurm"):
+            if req.get("workflow"):
+                raise ValueError("Slurm accepts independent SCF tasks.")
             return scheduler(folder, req)
         plan = campaign.prepare(
             folder / "task.in",
@@ -158,6 +165,7 @@ def handle(req):
             pseudo_dir=folder / "pseudos",
             ranks=int(req["ranks"]),
             threads=int(req["threads"]),
+            workflow=req.get("workflow"),
         )
         try:
             return summary(campaign.submit(plan))
@@ -192,6 +200,7 @@ def handle(req):
             raise ValueError("Wait until the run finishes.")
         names = [
             "plan.json",
+            "inventory.json",
             "state.json",
             "source.in",
             "events.log",
@@ -199,6 +208,10 @@ def handle(req):
             "results.json",
             "provenance.json",
         ]
+        if s["rows"][0].get("products"):
+            names.extend(
+                name for name in read(root / "inventory.json")["files"] if PRODUCT.fullmatch(name)
+            )
         for i in range(len(s["rows"])):
             names.extend(
                 f"{i + 1:03}/{name}"
@@ -239,10 +252,20 @@ def serve():
     print(json.dumps(result, allow_nan=False))
 
 
-def call(host, op, **args):
+def call(host, op, *, transport=None, **args):
     msg = dict(args, op=op, protocol=PROTOCOL)
     if alias(host) == "local":
         return handle(msg)
+    profile = home() / "peers" / (host + ".json")
+    if transport is None:
+        transport = read(profile).get("transport", "ssh") if profile.exists() else "ssh"
+    if transport not in ("ssh", "windows"):
+        raise ValueError("Choose ssh for Linux or Mac, windows for the Windows OpenSSH service.")
+    remote = (
+        'exec "$HOME/.local/bin/qeloom" peer'
+        if transport == "ssh"
+        else "wsl.exe -d Ubuntu-24.04 --cd ~ --exec ./.local/bin/qeloom peer"
+    )
     cmd = [
         "ssh",
         "-T",
@@ -255,7 +278,7 @@ def call(host, op, **args):
         "-oServerAliveCountMax=2",
         "--",
         host,
-        'exec "$HOME/.local/bin/qeloom" peer',
+        remote,
     ]
     run = subprocess.run(cmd, input=json.dumps(msg).encode(), capture_output=True, timeout=180)
     if run.returncode:
@@ -266,9 +289,9 @@ def call(host, op, **args):
     return result["result"]
 
 
-def register(host):
-    info = call(host, "hello")
-    save(home() / "peers" / (alias(host) + ".json"), dict(info, checked=now()))
+def register(host, transport="ssh"):
+    info = call(host, "hello", transport=transport)
+    save(home() / "peers" / (alias(host) + ".json"), dict(info, checked=now(), transport=transport))
     return info
 
 

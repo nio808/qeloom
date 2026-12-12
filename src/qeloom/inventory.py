@@ -30,6 +30,10 @@ def catalog(root):
 
 def record(root):
     receipt = catalog(root)
+    if (root / "stop").exists() and not (root / "cancel").exists():
+        for key, item in receipt["files"].items():
+            if "/scratch/" in key and item["kind"] == "file":
+                item["sha256"] = sha(root / key)
     save(root / "inventory.json", receipt)
     return receipt
 
@@ -53,3 +57,5 @@ def check_scratch(root, folder, manifest):
             item = path.stat()
             if item.st_size != receipt["bytes"] or item.st_mtime_ns != receipt["mtime_ns"]:
                 raise ValueError(f"Changed scratch file {key}. Move it aside before cleanup.")
+            if "sha256" in receipt and sha(path) != receipt["sha256"]:
+                raise ValueError(f"Checkpoint hash changed for {key}.")

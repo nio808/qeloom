@@ -50,10 +50,36 @@ def overview(root):
 
 
 def build(
-    source, targets="local", meshes="", cutoffs="", ranks=1, threads=1, minutes=60, pseudo_dir=None
+    source,
+    targets="local",
+    meshes="",
+    cutoffs="",
+    ranks=1,
+    threads=1,
+    minutes=60,
+    pseudo_dir=None,
+    steps="",
+    grid=6,
+    empty=6,
+    spacing=0.08,
 ):
     hosts = [s.strip() for s in targets.split(",")]
     names = [peer.alias(s.removeprefix("slurm:")) for s in hosts]
+    workflow = None
+    if steps.strip():
+        steps = steps.replace(" ", "")
+        if (
+            any(h.startswith("slurm:") for h in hosts)
+            or steps.split(",")
+            != [s for s in ("relax", "charge", "bands", "dos", "pdos") if s in steps.split(",")]
+            or ("pdos" in steps and "dos" not in steps.split(","))
+        ):
+            raise ValueError(
+                "Use ordered steps relax,charge,bands,dos,pdos on a direct host. PDOS requires DOS."
+            )
+        if not 2 <= grid <= 128 or not 1 <= empty <= 1024 or not 0.005 <= spacing <= 1:
+            raise ValueError("Check grid, additional bands and band spacing.")
+        workflow = dict(steps=steps, grid=grid, empty=empty, spacing=spacing)
     if len(names) != len(set(names)) or min(ranks, threads, minutes) < 1:
         raise ValueError("Choose distinct hosts and positive ranks, threads and minutes.")
     if any(h not in peer.addresses() for h in names) or "slurm:local" in hosts:
@@ -75,6 +101,7 @@ def build(
                 ranks=ranks,
                 threads=threads,
                 minutes=minutes,
+                workflow=workflow,
                 state="pending",
                 priority=index,
                 source=str(inp.source),
@@ -151,6 +178,7 @@ def control(root, action, index=0):
             else:
                 raise ValueError("Choose a pending task for skip/first, or a failed one for retry.")
     if action in ("resume", "retry"):
+        (root / "wake").touch()
         launch(root)
     return overview(root)
 
@@ -160,9 +188,13 @@ def receive(d, t):
     files = peer.call(t["host"], "fetch", id=t["id"])
     dest = d / peer.identifier(t["id"])
     for name, item in files.items():
-        if not re.fullmatch(
-            r"(?:plan\.json|state\.json|source\.in|events\.log|001/(?:pw\.in|pw\.out|pw\.exit\.json|check\.in|check\.out|input\.diff|result\.xml))",
-            name,
+        if (
+            not peer.PRODUCT.fullmatch(name)
+            and name != "inventory.json"
+            and not re.fullmatch(
+                r"(?:plan\.json|state\.json|source\.in|events\.log|001/(?:pw\.in|pw\.out|pw\.exit\.json|check\.in|check\.out|input\.diff|result\.xml))",
+                name,
+            )
         ):
             continue
         p = dest / name
@@ -175,6 +207,10 @@ def receive(d, t):
         or len(plan["points"]) != 1
         or plan["points"][0]["dir"] != "001"
         or plan["points"][0]["input_sha256"] != t["input_sha256"]
+        or plan["launch"]["ranks"] != t["ranks"]
+        or plan["launch"]["threads"] != t["threads"]
+        or bool(plan.get("workflow")) != bool(t.get("workflow"))
+        or any(plan["workflow"][k] != v for k, v in (t.get("workflow") or {}).items())
         or {k: v["sha256"] for k, v in plan["pseudos"].items()}
         != {k: v["sha256"] for k, v in t["pseudos"].items()}
     ):
@@ -184,6 +220,8 @@ def receive(d, t):
         peer.install_files(dest / "001/pseudos", {name: peer.pack(data)})
     if s["state"] == "completed":
         reports.generate(dest, s)
+        if t.get("workflow"):
+            reports.visualize(("Electronic properties", dest))
         point = read(dest / "results.json")[0]
         t.update(energy=point["energy_ry"], qe=point["qe"])
     return s["state"]
@@ -204,6 +242,24 @@ def lane(root, host):
                 save(d / "task.json", t)
         try:
             if fresh:
+                if host != "local":
+                    try:
+                        hello = peer.call(host, "hello")
+                        m = hello["machine"]
+                        if not t["slurm"] and (
+                            not m["pw"]
+                            or m["cpus"] < t["ranks"] * t["threads"]
+                            or (t["ranks"] > 1 and not m["mpi"])
+                        ):
+                            raise ValueError("Check remote QE, MPI and CPU availability.")
+                    except Exception as exc:
+                        t.update(
+                            state="pending",
+                            detail="Preflight failed. Resume after checking the peer. "
+                            + str(exc)[:160],
+                        )
+                        save(d / "task.json", t)
+                        return
                 if sha(d / "task.in") != t["input_sha256"] or any(
                     sha(d / "pseudos" / n) != v["sha256"] for n, v in t["pseudos"].items()
                 ):
@@ -218,6 +274,7 @@ def lane(root, host):
                     threads=t["threads"],
                     minutes=t["minutes"],
                     slurm=t["slurm"],
+                    workflow=t.get("workflow"),
                 )
             else:
                 reply = peer.call(host, "status", id=t["id"])
@@ -276,13 +333,17 @@ def collect(root):
 
 
 def work(root):
-    with lock("batch-" + root.name):
+    with lock("batch-" + root.name, grace=1):
         hosts = set(t["host"] for _, t in rows(root))
-        with ThreadPoolExecutor(max_workers=min(8, len(hosts))) as pool:
-            tasks = [pool.submit(lane, root, h) for h in hosts]
-            for task in tasks:
-                task.result()
-        collect(root)
+        while True:
+            (root / "wake").unlink(missing_ok=True)
+            with ThreadPoolExecutor(max_workers=min(8, len(hosts))) as pool:
+                tasks = [pool.submit(lane, root, h) for h in hosts]
+                for task in tasks:
+                    task.result()
+            collect(root)
+            if not (root / "wake").exists():
+                return
 
 
 if __name__ == "__main__":

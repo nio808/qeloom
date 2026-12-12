@@ -84,6 +84,7 @@ def checkpoint(root):
         or (root / "cancel").exists()
         or sha(root / "plan.json") != s["plan_sha256"]
         or old.get("workflow")
+        or old.get("axis") == "volume"
     ):
         raise ValueError(
             "Select a cleanly stopped SCF, never a killed job or a downstream workflow."
@@ -95,6 +96,7 @@ def checkpoint(root):
         not receipt.get("stop_requested")
         or receipt["log_sha256"] != sha(d / "pw.out")
         or "JOB DONE." not in tail(d / "pw.out")
+        or not (d / "scratch" / (old["prefix"] + ".restart_scf")).is_file()
         or not (d / "scratch" / (old["prefix"] + ".save/data-file-schema.xml")).is_file()
     ):
         raise ValueError("No clean QE stop receipt and saved XML. Retry from scratch.")

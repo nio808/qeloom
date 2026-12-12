@@ -48,6 +48,8 @@ def parser():
         )
         s.add_argument("--ranks", type=int, default=1)
         s.add_argument("--threads", type=int, default=1)
+        s.add_argument("--seconds", type=int, default=0, help="wall time budget, 0 unlimited")
+        s.add_argument("--disk", type=float, default=0, help="logical scratch GiB, 0 unlimited")
         s.add_argument(
             "--memory", type=float, default=0, help="minimum available GiB (admission only)"
         )

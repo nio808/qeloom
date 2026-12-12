@@ -49,7 +49,13 @@ def test_receipts_cleanup_and_tamper(sample):
     assert state["state"] == "completed"
     assert state["rows"][0]["energy_ry"] == -2
     assert (root / "report.html").is_file()
-    assert len(reports.suggestions(root)) == 3
+    assert {label for label, _ in reports.suggestions(root)} == {
+        "Performance",
+        "Total energy",
+        "Iteration energy",
+        "Estimated SCF accuracy",
+    }
+    assert reports.visualize(("Performance", root)).is_file()
     assert campaign.scratch(root)["paths"]
     foreign = root / "001/scratch/user-notes.txt"
     foreign.write_text("keep")

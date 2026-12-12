@@ -18,12 +18,14 @@ def check_limits(root, plan, start):
     if limits.get("seconds") and time.time() - start >= limits["seconds"]:
         atomic(root / "stop", b"Wall time reached")
     if limits.get("disk"):
-        total = sum(
-            f.stat().st_size
-            for folder in root.glob("*/scratch")
-            for f in folder.rglob("*")
-            if f.is_file() and not f.is_symlink()
-        )
+        total = 0
+        for folder in root.glob("*/scratch"):
+            for f in folder.rglob("*"):
+                try:
+                    if f.is_file() and not f.is_symlink():
+                        total += f.stat().st_size
+                except FileNotFoundError:
+                    continue
         if total >= limits["disk"] * 2**30:
             atomic(root / "stop", b"Scratch budget reached")
 

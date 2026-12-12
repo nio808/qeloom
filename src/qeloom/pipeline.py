@@ -18,10 +18,10 @@ def check(inp, options, machine, points):
     stages = options["steps"].replace(" ", "").split(",")
     if (
         not stages
-        or stages != [s for s in ("relax", "bands", "dos", "pdos") if s in stages]
+        or stages != [s for s in ("relax", "charge", "bands", "dos", "pdos") if s in stages]
         or len(points) != 1
     ):
-        raise ValueError("Select ordered steps from relax,bands,dos,pdos with one SCF.")
+        raise ValueError("Select ordered steps from relax,charge,bands,dos,pdos with one SCF.")
     if "pdos" in stages and "dos" not in stages:
         raise ValueError("PDOS requires the DOS step.")
     if "dos" in stages and "degauss" in inp.fields:
@@ -39,13 +39,13 @@ def check(inp, options, machine, points):
         raise ValueError(
             "Property pipelines require nonmagnetic bulk, automatic k-points and saved wavefunctions."
         )
-    if "relax" in stages and re.search(
-        r"(?mi)^\s*ATOMIC_POSITIONS[^\n]*\n(?:[^\n]*\n){0,10000}?", inp.original
-    ):
+    if "relax" in stages:
         position_lines = re.split(r"(?mi)^\s*ATOMIC_POSITIONS[^\n]*\n", inp.original)[
             1
         ].splitlines()[: inp.nat]
-        if any(len(line.split("!")[0].split()) != 4 for line in position_lines):
+        if len(position_lines) != inp.nat or any(
+            len(line.split("!")[0].split()) != 4 for line in position_lines
+        ):
             raise ValueError("Relaxation requires contiguous, unconstrained coordinates.")
     count = int(options.get("grid", 6))
     extra = int(options.get("empty", 6))
@@ -55,7 +55,12 @@ def check(inp, options, machine, points):
             "Use DOS grid 2–128, additional bands 1–1024 and spacing 0.005–1 inverse Å."
         )
     tools = {}
-    for key, tool in (("bands", "bands.x"), ("dos", "dos.x"), ("pdos", "projwfc.x")):
+    for key, tool in (
+        ("charge", "pp.x"),
+        ("bands", "bands.x"),
+        ("dos", "dos.x"),
+        ("pdos", "projwfc.x"),
+    ):
         if key in stages:
             file = Path(machine["pw"]).with_name(tool)
             if not file.is_file() or not os.access(file, os.X_OK):
@@ -273,6 +278,12 @@ def execute(root, plan, d, lease, notify):
             for el in rootxml.findall("step")
             if el.find("atomic_structure") is not None
         ] + [coords]
+    if "charge" in steps:
+        run(
+            "charge",
+            f"&INPUTPP\n prefix='{prefix}', outdir='./scratch/', filplot='scratch/rho', plot_num=0\n/\n&PLOT\n nfile=1, filepp(1)='scratch/rho', iflag=3, output_format=6, fileout='stages/density.cube'\n/\n",
+            "pp.x",
+        )
     bs = model.find("band_structure")
     nbnd = int(bs.findtext("nbnd")) + config["empty"]
     if "bands" in steps:
@@ -295,6 +306,9 @@ def execute(root, plan, d, lease, notify):
         ):
             raise ValueError("bands.x and XML eigenvalues disagree.")
         data["bands"] = dict(path, ev=values)
+        from .observables import path_gap
+
+        data["path_gap"] = path_gap(result, data["bands"], states)
     if "dos" in steps:
         n = config["grid"]
         grid = "K_POINTS automatic\n" + f"{n} {n} {n} 0 0 0"

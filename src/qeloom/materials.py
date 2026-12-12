@@ -142,6 +142,7 @@ def convert(path, dest, family="efficiency", mesh=4, metal=False):
             },
             pseudopotentials={e: v["filename"] for e, v in info["species"].items()},
             kpts=(mesh,) * 3,
+            crystal_coordinates=True,
         )
         file = root / "01-scf/inputs/material.in"
         text = re.sub(r"(?mi)^&(?:IONS|CELL|FCP|RISM)\s*/\s*", "", buf.getvalue())

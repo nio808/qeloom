@@ -83,7 +83,7 @@ def run(tmp):
     assert [r["state"] for r in more["rows"]] == ["reused", "reused", "exited"]
     props = campaign.submit(
         campaign.prepare(
-            path, workflow=dict(steps="relax,bands,dos,pdos", grid=4, empty=4, spacing=0.16)
+            path, workflow=dict(steps="relax,charge,bands,dos,pdos", grid=4, empty=4, spacing=0.16)
         )
     )
     wait(props)

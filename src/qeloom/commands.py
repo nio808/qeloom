@@ -22,9 +22,19 @@ INDEX = ("batch", "Batch ID", "latest")
 ITEM = ("index", "Task number", "1")
 
 LAB = {
+    "eos": (
+        "Equation of state",
+        "Scale the cell at fixed fractional positions. Fit a bracketed energy minimum with Birch–Murnaghan.",
+        [SOURCE, ("percent", "Cell volume · percent", "94,96,98,100,102,104,106"), RANKS, THREADS],
+    ),
+    "analyze": (
+        "Analyze a run",
+        "Built-ins or a trusted installed qeloom.analysis extension. Enter list for installed names.",
+        [RUN, ("name", "timing / eos / list / plugin name", "timing")],
+    ),
     "workflow": (
         "Property workflow",
-        "One bulk SCF → optional fixed-cell relax and final SCF → bands and/or DOS → PDOS. F3 shows progress.",
+        "Choose steps in order · relax, charge, bands, dos, pdos. Relax adds a final SCF. F3 shows progress.",
         [
             SOURCE,
             ("steps", "Ordered steps", "relax,bands,dos,pdos"),
@@ -114,7 +124,7 @@ FLEET = {
     "connect": (
         "Connect a machine",
         "Use a verified SSH Host alias with key login. Requires QELoom on that account. No password is stored.",
-        [HOST],
+        [HOST, ("transport", "ssh or windows (OpenSSH → WSL)", "ssh")],
     ),
     "nodes": (
         "Machine overview",
@@ -133,6 +143,10 @@ FLEET = {
             THREADS,
             ("minutes", "Slurm minutes", "60"),
             ("start", "now or paused", "now"),
+            ("steps", "Optional · relax,charge,bands,dos,pdos", ""),
+            ("grid", "DOS grid per axis", "6"),
+            ("empty", "Additional bands", "6"),
+            ("spacing", "Path spacing · 1/Å", "0.08"),
         ],
     ),
     "queue": (
@@ -159,7 +173,7 @@ FLEET = {
     "halt": ("Stop remote run", "Request a clean stop on this trusted peer.", [HOST, ID]),
 }
 CATALOG = {**LAB, **FLEET}
-PLANNED = {"workflow", "extend", "restart", "dispatch"}
+PLANNED = {"workflow", "extend", "restart", "dispatch", "eos"}
 
 
 def commands(sub):
@@ -171,7 +185,8 @@ def commands(sub):
                 "--" + name,
                 default=value,
                 help=caption,
-                required=value == "" and name not in {"extra", "target", "meshes", "cutoffs"},
+                required=value == ""
+                and name not in {"extra", "target", "meshes", "cutoffs", "steps"},
             )
         if key in PLANNED:
             cmd.add_argument("--preview", action="store_true")
@@ -180,6 +195,10 @@ def commands(sub):
 
 
 def plan(op, a):
+    if op == "eos":
+        from .analysis import volume_plan
+
+        return volume_plan(a["source"], a["percent"], int(a["ranks"]), int(a["threads"]))
     if op == "restart":
         return continuation.checkpoint(find(a["run"]))
     if op == "extend":
@@ -211,6 +230,10 @@ def plan(op, a):
             int(a["ranks"]),
             int(a["threads"]),
             int(a["minutes"]),
+            steps=a["steps"],
+            grid=int(a["grid"]),
+            empty=int(a["empty"]),
+            spacing=float(a["spacing"]),
         )
 
 
@@ -226,6 +249,8 @@ def describe(spec):
             f"\n{i:03d}  {dest}  ·  {t['label']}  ·  {t['ranks']} × {t['threads']}\n{t['source']}\n"
             + ", ".join(t["pseudos"])
             + "\n"
+            + str(t.get("workflow") or "SCF only")
+            + "\n"
             + files[t["id"]]
         )
     return "\n".join(lines)
@@ -238,7 +263,7 @@ def show_peer(info):
 
 def run_tool(op, a):
     if op == "connect":
-        return show_peer(peer.register(a["host"]))
+        return show_peer(peer.register(a["host"], a["transport"]))
     if op == "nodes":
         lines = []
         for host in peer.addresses():
@@ -311,6 +336,10 @@ def run_tool(op, a):
     if op == "benchmark":
         return insights.benchmark(a["source"], a["layouts"])
     root = find(a["run"])
+    if op == "analyze":
+        from .analysis import analyze
+
+        return analyze(root, a["name"])
     if op == "compare":
         return insights.compare(root, find(a["other"]))
     if op == "diagnose":

@@ -329,6 +329,9 @@ class Workbench(App):
         self.update_plan()
 
     def on_input_changed(self, event: Input.Changed):
+        if event.input.id == "fleet-value-8" and self.screen_stack:
+            toolbox.options(self)
+            return
         if (
             event.input.id in ("ranks", "threads", "points", "tolerance", "memory")
             and self.page == "prepare"
@@ -481,6 +484,20 @@ class Workbench(App):
     @work(thread=True, exclusive=True, group="graph-preview", exit_on_error=False)
     def preview_chart(self, option):
         title, path = option
+        if title in ("Electronic properties", "Equation of state", "Performance"):
+            message = {
+                "Electronic properties": "Structure and calculated electronic properties",
+                "Equation of state": "Energy versus volume and the fitted minimum",
+                "Performance": "Wall time and sampled peak memory",
+            }[title]
+
+            def update():
+                if self.screen_stack:
+                    self.show("plot-values", message)
+                    self.widget("trend").data = []
+
+            self.call_from_thread(update)
+            return
         if path.is_dir():
             rows = read(path / "state.json")["rows"]
             field = "energy_ry" if title == "Total energy" else "delta_mev_atom"
@@ -717,7 +734,10 @@ class Workbench(App):
             root = self.root
             if key == "view":
                 props = root / "001/stages/properties.html"
-                open_file(props if props.is_file() else root / "report.html")
+                eos = root / "eos.html"
+                open_file(
+                    props if props.is_file() else eos if eos.is_file() else root / "report.html"
+                )
             elif key == "plots":
                 self.widget("where").value = str(root)
                 self.action_page("visuals")

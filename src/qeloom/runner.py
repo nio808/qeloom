@@ -65,6 +65,15 @@ def finish(root, state, phase, message):
 
             generate(root, state)
             state["report"] = "report.html"
+            plan = read(root / "plan.json")
+            if plan["axis"] == "volume" and phase == "completed":
+                from .analysis import fit
+
+                try:
+                    fit(root, plan, read(root / "results.json"))
+                    state["message"] = "Volume series complete · fitted eos.html"
+                except Exception as exc:
+                    state["message"] = "Volume series complete · fit unavailable · " + str(exc)
         except Exception as exc:
             traceback.print_exc()
             state["report_error"] = str(exc)

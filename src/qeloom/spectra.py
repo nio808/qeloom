@@ -8,11 +8,19 @@ def theme(fig, title):
         template="plotly_dark",
         paper_bgcolor="#080808",
         plot_bgcolor="#101010",
-        title=title,
+        title=dict(text=title, font_size=14, automargin=True),
         font=dict(family="Menlo, Consolas, monospace", color="#eeeeee"),
         colorway=["#ffffff", "#bbb", "#888", "#ddd", "#aaa"],
         margin=dict(l=60, r=25, t=90, b=70),
         legend=dict(orientation="h", y=-0.15),
+    )
+    fig.update_xaxes(gridcolor="#303030", zerolinecolor="#636363")
+    fig.update_yaxes(gridcolor="#303030", zerolinecolor="#636363")
+    fig.update_scenes(
+        **{
+            k: dict(backgroundcolor="#151515", gridcolor="#444444", zerolinecolor="#888888")
+            for k in ("xaxis", "yaxis", "zaxis")
+        }
     )
     return fig
 
@@ -172,18 +180,36 @@ def products(out, data):
                 )
             fig.update_xaxes(title="States / eV", row=1, col=2 if both else 1)
         fig.update_yaxes(title="Energy / eV", row=1, col=1)
-        figs.append(theme(fig, "Electronic structure · QE energy reference"))
+        figs.append(
+            theme(
+                fig,
+                data.get("path_gap", {}).get(
+                    "verdict", "Electronic structure · QE energy reference"
+                ),
+            )
+        )
     figs.append(crystal([data["initial"], *data.get("trajectory", [])]))
+    if "charge" in data["steps"]:
+        from .observables import density_plot
+
+        fig, data["charge"] = density_plot(out / "density.cube")
+        figs.append(theme(fig, "Pseudocharge density · sampled grid indices"))
     save(out / "properties.json", data)
     source = sha(out / "properties.json")
     html = '<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>QELoom · Properties</title><body style="background:#080808;color:#ddd;font:14px monospace;margin:3%"><h2>QELOOM / Properties</h2><p>Bulk workflow · eigenvalues use the QE potential reference. A sampled path does not establish a fundamental gap.</p>'
+    html += "<style>body{overflow-wrap:anywhere}.plotly-graph-div{max-width:100%} @media(max-width:600px){body>div{overflow:auto}}</style>"
+    if "final_energy_ry" in data:
+        html += f"<p>Final SCF after relaxation · {data['final_energy_ry']:.9f} Ry per cell</p>"
     for i, fig in enumerate(figs):
         html += fig.to_html(
             full_html=False,
             include_plotlyjs=(i == 0),
             default_height="78vh",
             config=dict(
-                displaylogo=False, scrollZoom=True, toImageButtonOptions=dict(format="svg")
+                responsive=True,
+                displaylogo=False,
+                scrollZoom=True,
+                toImageButtonOptions=dict(format="svg"),
             ),
         )
     html += "<p>properties.json · SHA-256 " + source + "</p></body></html>"

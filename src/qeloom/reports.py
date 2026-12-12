@@ -114,7 +114,12 @@ def suggestions(folder):
                 rows = read(file)["rows"]
                 n = sum(r["verdict"] == "converged" for r in rows)
                 if n and read(file)["state"] not in {"checking", "running", "queued", "reporting"}:
+                    if rows[0].get("products"):
+                        options.append(("Electronic properties", file.parent))
+                    if (file.parent / "eos.html").is_file():
+                        options.append(("Equation of state", file.parent))
                     options.append(("Total energy", file.parent))
+                    options.append(("Performance", file.parent))
                     if n >= 2:
                         options.append(("Energy change", file.parent))
             except (KeyError, ValueError):
@@ -141,6 +146,35 @@ def visualize(option):
     title, source = option
     if source.is_dir():
         state = read(source / "state.json")
+        if title == "Electronic properties":
+            verified(source, state)
+            folder = source / "001/stages"
+            if sha(folder / "properties.json") != state["rows"][0]["products"]["sha256"]:
+                raise ValueError("Properties data changed.")
+            if sha(source / "inventory.json") != state["inventory_sha256"]:
+                raise ValueError("Inventory changed.")
+            manifest = read(source / "inventory.json")["files"]
+            for key, spec in manifest.items():
+                if (
+                    key.startswith("001/stages/")
+                    and "sha256" in spec
+                    and not key.endswith(".html")
+                    and sha(source / key) != spec["sha256"]
+                ):
+                    raise ValueError("Changed evidence · " + key)
+            for file in folder.glob("projection.pdos_atm*"):
+                if str(file.relative_to(source)) not in manifest:
+                    raise ValueError("Unknown projected DOS file.")
+            from .spectra import products
+
+            products(folder, read(folder / "properties.json"))
+            return folder / "properties.html"
+        if title in ("Equation of state", "Performance"):
+            from pathlib import Path
+
+            from .analysis import analyze
+
+            return Path(analyze(source, "eos" if title == "Equation of state" else "timing"))
         return generate(source, state, title)
     charts = [c for c in diagnostic(source) if c["title"] == title]
     if not charts:
@@ -176,9 +210,12 @@ def generate(root, state, selected=None):
                 "Energy change", "meV/atom", [[r["point"], r["delta_mev_atom"]] for r in rows[1:]]
             )
         )
-    axis = {"mesh": "K-point mesh", "ecutwfc": "Wavefunction cutoff", "single": "Input"}[
-        plan["axis"]
-    ]
+    axis = {
+        "mesh": "K-point mesh",
+        "ecutwfc": "Wavefunction cutoff",
+        "single": "Input",
+        "volume": "Relative volume",
+    }[plan["axis"]]
     manifest = {
         "id": plan["id"],
         "created_utc": plan["created"],
