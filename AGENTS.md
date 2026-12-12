@@ -1,6 +1,6 @@
 # Agent map
 
-Start with README.md, docs/RESEARCH.md and tests/test_runner.py. Keep this a local SCF tool until new workflows have their own input contracts, fixtures and validation.
+Start with README.md, docs/LAB.md, docs/FLEET.md, docs/RESEARCH.md and tests/test_runner.py. Add input contracts, fixtures and validation with each new workflow.
 
 | Task | Files under src/qeloom |
 | --- | --- |
@@ -16,6 +16,14 @@ Start with README.md, docs/RESEARCH.md and tests/test_runner.py. Keep this a loc
 | Energy and XML agreement | science.py |
 | Exports and offline interactions | reports.py, report.html |
 | File accountability | inventory.py |
+| Lab and Fleet forms, shared CLI catalog | toolbox.py, commands.py |
+| UPF library, structure import | materials.py |
+| Append verified points, copy restart checkpoint | continuation.py |
+| Stage graph, scientific extraction, visualizations | pipeline.py, observables.py, spectra.py |
+| Volume fit and installed analysis entry points | analysis.py |
+| Diagnostics, benchmark and verified export | insights.py |
+| Batch queue, receipts, remote collection | fleet.py |
+| SSH protocol, WSL bridge and scheduler adapter | peer.py |
 
 ## Invariants
 
@@ -25,6 +33,8 @@ Start with README.md, docs/RESEARCH.md and tests/test_runner.py. Keep this a loc
 * Do not relax convergence or artifact checks to get a green test. Missing values remain missing.
 * Cleanup can remove only registered, unchanged point scratch trees. Never follow links.
 * Keep data, credentials, downloaded pseudopotentials and local profiles out of Git.
+* The submitter owns the batch. Serialize submissions per alias and keep exact task IDs across disconnects. Never interpret unknown remote state as permission to replay a task.
+* Keep SSH commands fixed. Only JSON goes on stdin. New returned products need filename and integrity checks. Render HTML on the controller.
 
 ## Commands
 

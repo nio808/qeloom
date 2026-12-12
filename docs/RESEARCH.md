@@ -2,6 +2,13 @@
 
 QELoom targets someone editing a local input in an IDE who wants to launch, detach and compare runs from the same directory. These notes separate published guidance from our design choices.
 
+## Decisions added for 1.0
+
+* [QE's electronic structure guide](https://www.quantum-espresso.org/Doc/pw_user_guide/node10.html) describes the saved potential, symmetry-path states and uniform sampling used in DOS. The property chain retains its prefix and scratch directory, snapshots every stage and distinguishes a path separation from a global gap. [SeeK-path](https://seekpath.readthedocs.io/en/latest/maindoc.html) documents the primitive-cell assumptions. [The property guide](LAB.md) lists the supported input contract.
+* [Choudhary and Tavazza](https://www.sciencedirect.com/science/article/pii/S0927025619300813) study automatic convergence testing. [Nascimento and colleagues](https://arxiv.org/abs/2504.03962) evaluate sampling, smearing and observable-dependent errors. QELoom lets the user extend a reviewed series and set an energy threshold. The two-change rule is a software heuristic.
+* [The AiiDAlab-QE paper](https://www.nature.com/articles/s41524-025-01936-4) describes guided modular workflows. [AiiDA-QE's recovery logic](https://aiida-quantumespresso.readthedocs.io/en/stable/topics/workflow_logic.html) informed the diagnostic categories. QELoom leaves parameter changes to the researcher. [QE's restart contract](https://www.quantum-espresso.org/Doc/INPUT_PW.html#restart_mode) informs the explicit clean-stop path.
+* [OpenSSH](https://man.openbsd.org/ssh) carries one JSON request per invocation. Machine aliases, trust and credentials stay with SSH. Fleet assigns whole independent calculations. MPI stays within each worker's local transport environment. See [Fleet](FLEET.md) for the supported access routes.
+
 ## Scientific decisions
 
 | Evidence | QELoom decision |

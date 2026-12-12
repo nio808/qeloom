@@ -4,7 +4,7 @@ set -eu
 umask 077
 base="${QELOOM_APP_DIR:-$HOME/.local/share/qeloom-app}"
 bin="${QELOOM_BIN_DIR:-$HOME/.local/bin}"
-release=v0.1.1
+release=v1.0.0
 fail() { echo "qeloom: $*" >&2; exit 1; }
 case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) triple=x86_64-unknown-linux-gnu; sum=8c88519b0ef0af9801fcdee419bbb12116bd9e6b18e162ae093c932d8b264050 ;;
@@ -26,13 +26,13 @@ verify() {
   if command -v sha256sum >/dev/null; then actual=$(sha256sum "$1"); else actual=$(shasum -a 256 "$1"); fi
   [ "${actual%% *}" = "$2" ] || fail "SHA-256 mismatch for $1"
 }
-echo "Installing QELoom in $base and linking $bin/qeloom. Allow 3 GiB for the full CPU stack."
+echo "Installing QELoom in $base and linking $bin/qeloom. Allow 4 GiB for the full CPU stack."
 dest=$(mktemp -d "$base/$release.XXXXXXXX")
 if [ -n "${QELOOM_SOURCE:-}" ]; then
   cp -R "$QELOOM_SOURCE/src" "$QELOOM_SOURCE/pyproject.toml" "$QELOOM_SOURCE/uv.lock" "$dest/"
 else
-  get "https://codeload.github.com/nio808/qeloom/tar.gz/ad6507cf19978db90f2b3c11794d384a07e8a6ef" "$dest/app.tar.gz"
-  verify "$dest/app.tar.gz" 791cd474e64c1c24391f8c8c0fe6086efdf68b1bdf08d2cd198ee816b5c02956
+  get "https://codeload.github.com/nio808/qeloom/tar.gz/926147a39b2b24f0ec0a8b4526283870bed1f791" "$dest/app.tar.gz"
+  verify "$dest/app.tar.gz" c2e379929fcdd2ed793c9bfa25739c36197defe5ae83e71fe4cd23790dd3a1ba
   tar -xzf "$dest/app.tar.gz" --strip-components=1 -C "$dest"
 fi
 get "https://github.com/astral-sh/uv/releases/download/0.11.21/uv-$triple.tar.gz" "$dest/uv.tar.gz"
@@ -55,4 +55,4 @@ case "${QELOOM_ENGINE:-auto}" in
   managed) "$app" setup ;;
   *) fail "QELOOM_ENGINE must be auto, managed or none" ;;
 esac
-echo "Ready. Run $bin/qeloom and choose New project to try silicon."
+echo "Ready. Open $bin/qeloom in a project folder. F6 opens Lab and F7 opens Fleet."

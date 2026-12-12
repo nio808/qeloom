@@ -1,4 +1,26 @@
-# Release record · v0.1.1
+# Release record · v1.0.0
+
+The bootstrap downloads the [application commit](https://github.com/nio808/qeloom/commit/926147a39b2b24f0ec0a8b4526283870bed1f791) with SHA-256 `c2e379929fcdd2ed793c9bfa25739c36197defe5ae83e71fe4cd23790dd3a1ba`. See the [native platform checks](https://github.com/nio808/qeloom/actions/runs/48947652652) for the result of each build. The matrix installs from the checked-out source. The separate clean-user WSL2 test used the pinned download and managed engine.
+
+## What was exercised
+
+| Check | Evidence |
+| --- | --- |
+| Local tests | 44 tests passed on isolated Ubuntu under WSL2. The suite includes CLI and Textual controls, off-host command selection, checksums, interrupted submission, a Slurm receipt stand-in, unsupported data, retry controls, structure import and optional analysis. |
+| Fresh user install | A separate non-admin Linux account started with no QE. The release bootstrap downloaded the application, installed QE 7.6 and MPI, then ran a real silicon property chain. |
+| Scientific workflow | A silicon SCF was followed by fixed-cell relaxation, verified final SCF, pp.x, bands, bands.x, uniform NSCF, dos.x and projwfc.x. The path, DOS, cell and charge plot opened offline in Chromium. These are code checks with a deliberately small example. |
+| Convergence and recovery | A two-point study was extended to four with the first two marked reused. A separate clean stop during a 16×16×16 SCF retained restart files. A fresh attempt resumed and converged to −15.8392418334 Ry per cell. |
+| Additional tools | Imported a silicon CIF with SSSP PBE efficiency. Verified the archive hashes against [Materials Cloud](https://archive.materialscloud.org/records/rcyfm-68h65). Ran seven isotropically scaled cells and obtained a bracketed equation-of-state fit. Timed one and two MPI ranks and verified the energy agreement. |
+| Fleet | Two isolated QELoom data homes on one WSL2 test machine, one behind a temporary loopback OpenSSH server. Distributed 2³, 4³, 6³ and 8³ across local and SSH, including a held queue, reordering and result collection. All four agreed with the local reference to 0.000002 Ry. A separate remote property chain returned evidence and produced controller-rendered plots. |
+| Slurm | A real Slurm 23.11.4 controller and compute daemon were run in an isolated network namespace. Fleet submitted a one-rank 4³ silicon calculation over SSH through sbatch, observed the job and recovered −15.8252748385 Ry per cell into the controller comparison CSV. The job exited with status 0. |
+
+The [earlier Intel Mac run](https://github.com/nio808/qeloom/actions/runs/48947143515) exposed a late refresh after the Fleet table was removed. The release guards the timer and includes an explicit unmount regression test.
+
+## Boundaries
+
+The loopback exercise does not measure a physical Mac-to-PC network. PowerShell passed a peer request into WSL and received a valid response. End-to-end Windows OpenSSH, cross-machine firewall settings and site-specific Slurm policy still need verification on the target systems. Ollama was tested through a simulated response. No third-party AI service is required or configured. Experimental results and material-specific accuracy were outside these software checks.
+
+## Earlier record · v0.1.1
 
 The public installer checks out the pinned [application source](https://github.com/nio808/qeloom/commit/ad6507cf19978db90f2b3c11794d384a07e8a6ef) by archive digest. The installer, screenshots and documentation are maintained separately from that payload.
 
